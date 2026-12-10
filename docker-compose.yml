@@ -26,5 +26,5 @@ services:
         target: /services
 
 networks:
-  network:
+  trackflow-network:
     name: trackflow-network
