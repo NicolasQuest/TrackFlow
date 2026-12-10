@@ -1,0 +1,30 @@
+services:
+  uis:
+    build: ./uis
+    ports:
+      - "3000:3000"
+      - "3001:3001"
+    env_file: .env
+    networks:
+      - trackflow-network
+    volumes:
+      - type: bind
+        source: ./uis
+        target: /uis
+      - /uis/website/node_modules
+      - /uis/backoffice/node_modules
+  services:
+    build: ./services
+    ports:
+      - "8000:8000"
+    env_file: .env
+    networks:
+      - trackflow-network
+    volumes:
+      - type: bind
+        source: ./services
+        target: /services
+
+networks:
+  network:
+    name: trackflow-network
