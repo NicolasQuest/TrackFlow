@@ -199,8 +199,19 @@ cubrió Core Web Vitals, rendimiento, accesibilidad y comprobaciones generales
 sobre `uis/website` y `uis/backoffice`. Lo siguiente es lo que **informó esa
 ejecución**; las cifras de esta sección no son mediciones de este documento.
 
-> **Pendiente de completar:** indicar aquí qué skills se usaron y con qué
-> comando se instalaron, como evidencia de su uso.
+**Skills de agente utilizadas.** Se instalaron tres skills de
+`addyosmani/web-quality-skills` (repositorio de GitHub, versión fijada en el
+commit `afa8da9`), que quedaron en `.agents/skills/` y se registran en el
+archivo de bloqueo de skills (`skills-lock.json`, con hash de cada una):
+
+| Skill | Para qué se usó |
+|---|---|
+| `core-web-vitals` | Interpretar LCP, CLS e INP y priorizar los KPI principales |
+| `performance` | Revisar la carga: imágenes, CSS bloqueante, JavaScript |
+| `accessibility` | Comprobar accesibilidad (Axe, teclado) del menú y de la interfaz |
+
+Los hallazgos que la revisión del agente clasificó como relevantes coinciden con
+**P1** y **P2**, que fueron los que se corrigieron con mejora medible.
 
 **Resultados informados**
 

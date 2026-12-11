@@ -4,6 +4,20 @@ Cada arreglo se hizo en su propio commit y se midió con Lighthouse 13.8.0
 (móvil, producción local, 3 ejecuciones; se indica la mediana). El diagnóstico
 de cada problema está en `AUDIT.md`.
 
+## Método y herramientas
+
+- **Skills de agente:** `core-web-vitals`, `performance` y `accessibility`
+  (`addyosmani/web-quality-skills`), instaladas en `.agents/skills/`. Sus
+  hallazgos coinciden con P1 y P2; el detalle está en la sección 5 de
+  `AUDIT.md`.
+- **Medición:** Lighthouse 13.8.0 sobre el build de producción (`build` +
+  `start`). Capturas en `audit/before/` y `audit/after/`.
+- **P2 y P3 se midieron juntas**, no una a una: van de la mano (ambas tocan la
+  configuración de build de las dos apps) y se midieron en una sola pasada. P3
+  no tuvo efecto, así que la diferencia medida es atribuible a P2.
+- **INP** no se mide con Lighthouse de navegación; no hay dato de interactividad
+  real (ver «Límites» en `AUDIT.md`). El TBT fue ≤ 22 ms en todas las páginas.
+
 ## Resumen de resultados
 
 | # | Arreglo | App | Métrica | Antes | Después |
@@ -16,7 +30,7 @@ de cada problema está en `AUDIT.md`.
 | P2 | ídem | Backoffice | FCP = LCP móvil | 757 ms | 603 ms |
 | P3 | `browserslist` moderno (revertido) | Ambas | Aviso *Legacy JavaScript* | 14 KiB | 14 KiB (sin cambio) |
 
-**Refactorización:** `Card` y `Logo` (hechos), hook de menú móvil R1 .
+**Refactorización:** `Card` y `Logo` (hechos), hook de menú móvil R1 (hechos).
 Detalle en la sección «Refactorización».
 
 **Qué tuvo más impacto:** P2 (CSS incrustado), con ≈150 ms menos de FCP en ambas
@@ -64,7 +78,15 @@ métricas, no en la puntuación.
 ## Refactorización
 
 Los cambios son de reutilización, sin efecto visual previsto. Se verificaron con
-lint y build; **no se midieron con Lighthouse ni se revisaron en el navegador.**
+lint y build, y los menús móviles se probaron en el navegador (375 px) en las dos
+apps: abren, cierran, actualizan `aria-expanded` y `aria-label`, y se cierran al
+pulsar un enlace. El tamaño del botón se conserva (44 px en el sitio, 40 px en
+el backoffice). La medición final con Lighthouse no muestra regresiones.
+
+### R1. Hook de menú móvil 
+Hook `useDisclosure` y componente `HamburgerButton` para unificar `MobileMenu`
+(sitio) y `MobileNav` (backoffice), que repiten estado, botón y atributos de
+accesibilidad.
 
 ### R2. Componente `Card` 
 Contenedor común (esquinas redondeadas, borde fino, fondo blanco) con variantes
@@ -78,11 +100,6 @@ solo el icono. Sustituye 3 copias: `Header` (sitio), `Sidebar` y `Topbar`
 (backoffice). El icono ahora carga con `loading="eager"` también en la barra
 superior del backoffice (antes en diferido; es un icono de 6 KB).
 
-### R1. Hook de menú móvil 
-Hook `useDisclosure` y componente `HamburgerButton` para unificar `MobileMenu`
-(sitio) y `MobileNav` (backoffice), que repiten estado, botón y atributos de
-accesibilidad.
-
 ### Compromiso asumido: duplicación entre las dos apps
 `Card.tsx` y `Logo.tsx` son **copias idénticas** en `uis/website/components/` y
 `uis/backoffice/components/`. Se eliminó la duplicación *dentro* de cada app,
@@ -91,9 +108,18 @@ arquitectura (el contexto de Docker es `./uis` y Next no compila archivos fuera
 de la carpeta de la app sin configuración extra), que la consigna no permite.
 Queda como mejora futura, junto con R4 (tokens de la paleta compartidos).
 
-## Pendiente
+## Medición final
 
-1. Probar los menús móviles tras el refactor (R1 ya hecho).
-2. Medición final de las 4 combinaciones, con capturas en `audit/after/`.
-3. Comprobar que no hay regresiones respecto
-   a `audit/before/`.
+Las cuatro combinaciones (sitio y backoffice, escritorio y móvil), en producción:
+Performance, Accesibilidad, Buenas prácticas y SEO en 100, CLS 0. Capturas en
+`audit/after/`.
+
+| Página | FCP antes → después | LCP antes → después |
+|---|---|---|
+| Sitio, escritorio | 209 → 170 ms | 309 → 287 ms |
+| Sitio, móvil | 757 → 604 ms | 1.837 → 1.205 ms |
+| Backoffice, escritorio | 227 → 176 ms | 227 → 176 ms |
+| Backoffice, móvil | 757 → 603 ms | 757 → 603 ms |
+
+Las puntuaciones ya eran 100 antes de empezar, por lo que la mejora medible está
+en las métricas (FCP y LCP), no en la nota. No hay regresiones.
