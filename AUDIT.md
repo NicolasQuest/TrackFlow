@@ -198,8 +198,7 @@ Docker y en la configuración de Next.
 ### Plan de refactorización
 
 1. **R1** — hook `useDisclosure` + `HamburgerButton`, usados por `MobileMenu`
-   y `MobileNav`. *(Candidato para el entregable de «al menos un hook o
-   componente reutilizable».)*
+   y `MobileNav`.
 2. **R2** — componente `Card` en cada app.
 3. **R3** — componente `Logo`.
 4. **R4** — tokens compartidos: solo tras decidir la ubicación de la carpeta
