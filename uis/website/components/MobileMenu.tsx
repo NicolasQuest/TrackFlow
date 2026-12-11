@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import type { NavLink } from "@/lib/models";
+import { useDisclosure } from "../hooks/useDisclosure";
+import HamburgerButton from "./HamburgerButton";
+
+/** Id del panel desplegable, enlazado con `aria-controls` del botón. */
+const MENU_ID = "menu-movil";
 
 /** Propiedades del menú móvil. */
 type MobileMenuProps = {
@@ -18,42 +22,15 @@ type MobileMenuProps = {
  * guarda el estado abierto/cerrado.
  */
 export default function MobileMenu({ links }: MobileMenuProps) {
-  const [open, setOpen] = useState(false);
-
-  /** Cierra el panel; se usa al pulsar cualquier enlace. */
-  const close = () => setOpen(false);
+  const { isOpen, close, toggle } = useDisclosure();
 
   return (
     <div className="md:hidden">
-      <button
-        type="button"
-        aria-label={open ? "Cerrar menú" : "Abrir menú"}
-        aria-expanded={open}
-        aria-controls="menu-movil"
-        onClick={() => setOpen((value) => !value)}
-        className="flex h-11 w-11 items-center justify-center rounded-full text-ink"
-      >
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          {open ? (
-            <path d="M6 6l12 12M18 6L6 18" />
-          ) : (
-            <path d="M4 7h16M4 12h16M4 17h16" />
-          )}
-        </svg>
-      </button>
+      <HamburgerButton isOpen={isOpen} toggle={toggle} controls={MENU_ID} />
 
-      {open && (
+      {isOpen && (
         <nav
-          id="menu-movil"
+          id={MENU_ID}
           aria-label="Principal"
           className="absolute inset-x-0 top-full z-10 flex flex-col gap-1 border-b border-ink/10 bg-paper px-6 pb-6 pt-2"
         >
