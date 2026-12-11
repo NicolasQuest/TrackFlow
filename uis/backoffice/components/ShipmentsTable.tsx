@@ -1,3 +1,4 @@
+import Card from "@/components/Card";
 import { formatDecimal } from "@/lib/format";
 import type { Shipment, ShipmentStatus } from "@/lib/models";
 
@@ -21,10 +22,7 @@ type ShipmentsTableProps = {
  */
 export default function ShipmentsTable({ shipments }: ShipmentsTableProps) {
   return (
-    <section
-      id="envios"
-      className="rounded-2xl border border-ink/10 bg-white p-6"
-    >
+    <Card id="envios">
       <h2 className="font-serif text-2xl text-ink">Últimos envíos</h2>
 
       <div className="mt-4 overflow-x-auto">
@@ -66,6 +64,6 @@ export default function ShipmentsTable({ shipments }: ShipmentsTableProps) {
           </tbody>
         </table>
       </div>
-    </section>
+    </Card>
   );
 }

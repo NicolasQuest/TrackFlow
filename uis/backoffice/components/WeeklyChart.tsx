@@ -1,3 +1,4 @@
+import Card from "@/components/Card";
 import { formatNumber } from "@/lib/format";
 import type { DailyShipments } from "@/lib/models";
 
@@ -17,7 +18,7 @@ export default function WeeklyChart({ data }: WeeklyChartProps) {
   const max = Math.max(...data.map((item) => item.total));
 
   return (
-    <section className="rounded-2xl border border-ink/10 bg-white p-6">
+    <Card>
       <h2 className="font-serif text-2xl text-ink">Envíos de la semana</h2>
 
       <ul className="mt-6 flex h-52 gap-1.5 sm:gap-3">
@@ -36,6 +37,6 @@ export default function WeeklyChart({ data }: WeeklyChartProps) {
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

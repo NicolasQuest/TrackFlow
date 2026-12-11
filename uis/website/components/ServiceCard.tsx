@@ -1,3 +1,4 @@
+import Card from "@/components/Card";
 import type { Service } from "@/lib/models";
 
 /**
@@ -11,10 +12,10 @@ export default function ServiceCard({
   description,
 }: Service) {
   return (
-    <article className="rounded-2xl border border-ink/10 bg-white p-8">
+    <Card as="article" padding="lg">
       <span className="font-serif text-3xl text-accent">{number}</span>
       <h3 className="mt-4 font-serif text-2xl">{title}</h3>
       <p className="mt-3 text-ink/80">{description}</p>
-    </article>
+    </Card>
   );
 }
