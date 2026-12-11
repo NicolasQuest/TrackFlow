@@ -22,5 +22,11 @@
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
-  }
+  },
+  "browserslist": [
+    "chrome 120",
+    "edge 120",
+    "firefox 120",
+    "safari 17"
+  ]
 }
