@@ -101,45 +101,15 @@ Los datos salen de los informes de Lighthouse (móvil). Cuando una causa es una
   ≈72 KB).
 - **Síntoma:** Lighthouse detecta polyfills de `Array.prototype.at`,
   `Array.prototype.flat`, `Array.prototype.flatMap` y `Object.fromEntries`.
-- **Causa raíz (hipótesis):** es el runtime de Next/React. Se incluyen 
-  polyfills porque la lista de navegadores objetivo por defecto 
-  abarca versiones que no traen esas APIs. Declarar un `browserslist`
-  moderno en `package.json` debería eliminarlos. **A confirmar** probando el
-  cambio y midiendo.
+- **Causa raíz (hipótesis, parcialmente desmentida):** el código no es nuestro:
+  es el runtime de Next/React. La hipótesis inicial era que el `browserslist`
+  por defecto incluía navegadores antiguos; **la documentación de Next 16 indica
+  que el valor por defecto ya es moderno** (Chrome 111, Edge 111, Firefox 111,
+  Safari 16.4), por lo que declarar uno moderno puede no eliminar los polyfills.
+  Se probará un `browserslist` más reciente (Chrome/Edge/Firefox 120,
+  Safari 17) y se medirá; si no cambia nada, el aviso se documenta como
+  **no accionable desde el código de la aplicación**.
 - **Impacto:** ≈14 KiB de JS extra que se descarga, analiza y ejecuta.
-
-### P4. JavaScript sin usar — *Reduce unused JavaScript* (30 KiB sitio / 55 KiB backoffice)
-
-- **Dónde:** el chunk de framework (≈72 KB, ≈31 KB sin ejecutar al cargar) en
-  ambas apps. El **backoffice añade un segundo chunk** de ≈47 KB con ≈25 KB sin
-  ejecutar, que el sitio no tiene.
-- **Causa raíz (hipótesis):** en el chunk compartido es código del runtime de
-  React/Next que no se usa en la carga inicial; apenas es controlable desde
-  nuestro código. El segundo chunk del backoffice coincide con que esa app tiene
-  más código de cliente que el sitio. **Falta verificar** qué módulos
-  contiene con el analizador de bundles antes de actuar.
-- **Impacto:** descarga y parseo de código que no se necesita en la primera
-  pantalla.
-
-### P5. Tareas largas en el hilo principal — *Avoid long main-thread tasks*
-
-- **Dónde:** ambas apps. Se detectan 2 tareas de 64–74 ms: una sin atribuir
-  (≈0,6 s, arranque) y otra dentro del chunk de framework (≈2,2–2,6 s).
-- **Causa raíz:** hidratación de React: tras cargar, el cliente reejecuta el
-  árbol para volverlo interactivo. En el sitio lo hace `MobileMenu`; en el
-  backoffice, `MobileNav`; el resto de componentes son de servidor.
-- **Impacto:** **bajo**. El TBT es de 0–6 ms, porque ninguna supera los 50 ms
-  de forma sostenida. Se documenta como riesgo, no como defecto actual.
-
-### P6. Cadena crítica de red — *Network dependency tree*
-
-- **Dónde:** ambas apps. El informe muestra la cadena crítica de peticiones
-  (documento HTML y los recursos que dependen de él) y avisa de que no hay
-  orígenes con `preconnect`.
-- **Causa raíz:** es consecuencia de P2: la ruta crítica incluye la hoja de
-  estilos. No hay orígenes externos que precargar: las fuentes de Geist las
-  sirve `next/font` desde el propio dominio.
-- **Impacto:** informativo. Se resuelve con P2 y no requiere acción propia.
 
 ### Resumen de prioridades
 
@@ -148,13 +118,9 @@ Los datos salen de los informes de Lighthouse (móvil). Cuando una causa es una
 | P1 | `sizes` incorrecto en la imagen del Hero | Sitio (LCP) | Alto sobre el LCP móvil | Bajo |
 | P2 | CSS bloqueante | Ambas (FCP/LCP) | Medio | Bajo–medio |
 | P3 | Polyfills de JS heredado | Ambas | Medio (14 KiB) | Bajo |
-| P4 | JS sin usar | Ambas | Medio–bajo | Medio–alto |
-| P5 | Tareas largas | Ambas | Bajo | — (monitorizar) |
-| P6 | Cadena de red | Ambas | Informativo | — (sigue a P2) |
-| P7 | Enlaces sin destino | Ambas (usabilidad) | Sin efecto en la nota | Bajo |
 
 Orden propuesto de ataque, **un problema por commit y una medición tras cada
-uno**: P1 → P2 → P3 → P4 → P7. P5 y P6 no requieren arreglo propio.
+uno**: P1 → P2 → P3.
 
 ## 4. Análisis de refactorización: duplicidades entre frontends
 
@@ -265,7 +231,7 @@ ejecución**; las cifras de esta sección no son mediciones de este documento.
 |---|---|
 | Imagen del Hero sobredimensionada (≈13,5 KiB evitables; `sizes` indica `100vw` en móvil y el CSS la limita a ≈288 px) | Coincide con **P1** |
 | CSS bloqueante (≈140–150 ms) | Coincide con **P2** |
-| JS sin usar (≈30 KiB sitio, ≈55 KiB backoffice) | Coincide con **P4** |
+| JS sin usar (≈30 KiB sitio, ≈55 KiB backoffice) | Descartado: es runtime de React y Next, no hay código propio que recortar |
 
 **Límites de la medición (según el agente)**
 
@@ -276,4 +242,4 @@ ejecución**; las cifras de esta sección no son mediciones de este documento.
 - El backoffice usa datos de ejemplo (`lib/data.ts`).
 
 **Conclusión:** la revisión independiente confirma los hallazgos de las
-secciones 2 y 3 y aporta uno nuevo (P7). No contradice ninguna medición.
+secciones 2 y 3 y no contradice ninguna medición.
