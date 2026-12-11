@@ -54,7 +54,7 @@ export default function MobileMenu({ links }: MobileMenuProps) {
         <nav
           id="menu-movil"
           aria-label="Principal"
-          className="absolute inset-x-0 top-20 z-10 flex flex-col gap-1 border-b border-ink/10 bg-paper px-6 pb-6 pt-2"
+          className="absolute inset-x-0 top-full z-10 flex flex-col gap-1 border-b border-ink/10 bg-paper px-6 pb-6 pt-2"
         >
           {links.map((link) => (
             <Link

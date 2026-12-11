@@ -1,26 +1,34 @@
 @import "tailwindcss";
 
+/*
+ * Colores de marca como variables. Los componentes usan solo los nombres
+ * semánticos (bg-background, text-foreground, bg-accent...), nunca el color
+ * directo. Así el modo oscuro se podrá añadir más adelante cambiando los
+ * valores de estas variables, sin tocar los componentes.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #1b120b;
+  --foreground: #fbf6ec;
+  --surface: #2a1b10;
+  --paper: #fbf6ec;
+  --ink: #3b2314;
+  --accent: #b98a4e;
+  --accent-foreground: #1b120b;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
 }

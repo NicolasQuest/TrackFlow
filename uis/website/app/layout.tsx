@@ -19,6 +19,10 @@ export const metadata: Metadata = {
     "TrackFlow: entrega de última milla y gestión de almacenes con seguimiento en tiempo real.",
 };
 
+/**
+ * Estructura común del sitio corporativo: cabecera y, debajo, el contenido de
+ * cada página.
+ */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
