@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import type { NavLink } from "@/lib/models";
 
 /** Propiedades del menú móvil. */
 type MobileMenuProps = {
   /** Enlaces de navegación que se muestran en el panel desplegable. */
-  links: readonly { href: string; label: string }[];
+  links: readonly NavLink[];
 };
 
 /**

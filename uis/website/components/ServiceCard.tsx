@@ -1,12 +1,4 @@
-/** Propiedades de una tarjeta de servicio. */
-type ServiceCardProps = {
-  /** Número ordinal que se muestra como adorno (por ejemplo, "01"). */
-  number: string;
-  /** Nombre corto del servicio. */
-  title: string;
-  /** Descripción breve del servicio. */
-  description: string;
-};
+import type { Service } from "@/lib/models";
 
 /**
  * Tarjeta con el nombre y la descripción de un servicio de TrackFlow.
@@ -17,7 +9,7 @@ export default function ServiceCard({
   number,
   title,
   description,
-}: ServiceCardProps) {
+}: Service) {
   return (
     <article className="rounded-2xl border border-ink/10 bg-white p-8">
       <span className="font-serif text-3xl text-accent">{number}</span>

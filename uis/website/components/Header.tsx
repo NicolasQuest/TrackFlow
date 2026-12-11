@@ -1,16 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import MobileMenu from "@/components/MobileMenu";
-
-/**
- * Enlaces de la navegación principal. Por ahora son de relleno (mockup): las
- * secciones de destino se añadirán más adelante.
- */
-const NAV_LINKS = [
-  { href: "#servicios", label: "Servicios" },
-  { href: "#cifras", label: "Cifras" },
-  { href: "#contacto", label: "Contacto" },
-] as const;
+import { NAV_LINKS } from "@/lib/navigation";
 
 /**
  * Cabecera del sitio: logo (icono y nombre), navegación por secciones y
