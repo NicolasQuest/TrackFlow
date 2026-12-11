@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import MobileMenu from "@/components/MobileMenu";
 import { NAV_LINKS } from "@/lib/navigation";
 
@@ -14,16 +14,8 @@ export default function Header() {
   return (
     <header className="relative border-b border-ink/10 bg-paper">
       <div className="mx-auto flex h-20 w-full max-w-6xl items-center justify-between px-6">
-        <Link href="/" className="flex items-center gap-3">
-          <Image
-            src="/images/logo-icono.webp"
-            alt=""
-            width={117}
-            height={88}
-            loading="eager"
-            className="h-11 w-auto"
-          />
-          <span className="font-serif text-2xl text-ink">TrackFlow</span>
+        <Link href="/" className="text-ink">
+          <Logo size="lg" />
         </Link>
 
         <nav aria-label="Principal" className="hidden items-center gap-8 md:flex">

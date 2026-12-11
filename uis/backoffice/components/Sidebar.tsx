@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import { NAV_ITEMS } from "@/lib/navigation";
 
 /**
@@ -10,16 +10,8 @@ import { NAV_ITEMS } from "@/lib/navigation";
 export default function Sidebar() {
   return (
     <aside className="hidden w-60 shrink-0 flex-col bg-background text-foreground md:flex">
-      <div className="flex h-16 items-center gap-3 px-6">
-        <Image
-          src="/images/logo-icono.webp"
-          alt=""
-          width={117}
-          height={88}
-          loading="eager"
-          className="h-9 w-auto"
-        />
-        <span className="font-serif text-xl">TrackFlow</span>
+      <div className="flex h-16 items-center px-6">
+        <Logo size="md" />
       </div>
 
       <nav aria-label="Principal" className="mt-4 flex flex-col gap-1 px-3">
