@@ -95,21 +95,6 @@ Los datos salen de los informes de Lighthouse (móvil). Cuando una causa es una
   en el HTML (opción de Next para *inline CSS*; se verificará en la
   documentación de la versión instalada antes de aplicarlo).
 
-### P3. JavaScript heredado — *Legacy JavaScript* (≈14 KiB)
-
-- **Dónde:** ambas apps, en el chunk de framework (`_next/static/chunks/*.js`,
-  ≈72 KB).
-- **Síntoma:** Lighthouse detecta polyfills de `Array.prototype.at`,
-  `Array.prototype.flat`, `Array.prototype.flatMap` y `Object.fromEntries`.
-- **Causa raíz (hipótesis, parcialmente desmentida):** el código no es nuestro:
-  es el runtime de Next/React. La hipótesis inicial era que el `browserslist`
-  por defecto incluía navegadores antiguos; **la documentación de Next 16 indica
-  que el valor por defecto ya es moderno** (Chrome 111, Edge 111, Firefox 111,
-  Safari 16.4), por lo que declarar uno moderno puede no eliminar los polyfills.
-  Se probará un `browserslist` más reciente (Chrome/Edge/Firefox 120,
-  Safari 17) y se medirá; si no cambia nada, el aviso se documenta como
-  **no accionable desde el código de la aplicación**.
-- **Impacto:** ≈14 KiB de JS extra que se descarga, analiza y ejecuta.
 
 ### Resumen de prioridades
 
@@ -117,10 +102,9 @@ Los datos salen de los informes de Lighthouse (móvil). Cuando una causa es una
 |---|---|---|---|---|
 | P1 | `sizes` incorrecto en la imagen del Hero | Sitio (LCP) | Alto sobre el LCP móvil | Bajo |
 | P2 | CSS bloqueante | Ambas (FCP/LCP) | Medio | Bajo–medio |
-| P3 | Polyfills de JS heredado | Ambas | Medio (14 KiB) | Bajo |
 
 Orden propuesto de ataque, **un problema por commit y una medición tras cada
-uno**: P1 → P2 → P3.
+uno**: P1 → P2.
 
 ## 4. Análisis de refactorización: duplicidades entre frontends
 
@@ -197,12 +181,16 @@ Docker y en la configuración de Next.
 
 ### Plan de refactorización
 
-1. **R1** — hook `useDisclosure` + `HamburgerButton`, usados por `MobileMenu`
-   y `MobileNav`.
-2. **R2** — componente `Card` en cada app.
-3. **R3** — componente `Logo`.
-4. **R4** — tokens compartidos: solo tras decidir la ubicación de la carpeta
-   compartida.
+1. **R1** — hecho: hook `useDisclosure` + `HamburgerButton`, usados por
+   `MobileMenu` y `MobileNav`.
+2. **R2** — hecho: componente `Card` en cada app.
+3. **R3** — hecho: componente `Logo` en cada app.
+4. **R4** — pendiente: tokens compartidos, solo tras decidir la ubicación de la
+   carpeta compartida.
+
+R1–R3 se resolvieron *dentro de cada app*: los componentes son copias idénticas
+en `website` y `backoffice`, sin compartir código entre ellas (ver la
+restricción de arquitectura anterior).
 
 ## 5. Revisión con agente (Core Web Vitals, rendimiento y accesibilidad)
 
