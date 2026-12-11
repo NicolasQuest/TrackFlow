@@ -43,7 +43,7 @@ export default function Hero() {
           alt="Cajas avanzando sobre cintas doradas con el nombre TrackFlow"
           width={960}
           height={960}
-          sizes="(min-width: 768px) 560px, 100vw"
+          sizes="(min-width: 768px) 560px, (min-width: 427px) 320px, 75vw"
           loading="eager"
           fetchPriority="high"
           className="mx-auto h-auto w-3/4 max-w-xs rounded-2xl md:w-full md:max-w-none"
