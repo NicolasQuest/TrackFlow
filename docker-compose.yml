@@ -18,12 +18,31 @@ services:
     ports:
       - "8000:8000"
     env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
     networks:
       - trackflow-network
     volumes:
       - type: bind
         source: ./services
         target: /services
+  db:
+    image: postgres:16
+    ports:
+      - "5432:5432"
+    env_file: .env
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      retries: 5
+    networks:
+      - trackflow-network
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+volumes:
+  db_data:
 
 networks:
   trackflow-network:
