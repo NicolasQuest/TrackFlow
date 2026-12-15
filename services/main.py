@@ -158,3 +158,4 @@ def create_shipment(body: ShipmentCreate, db: Session = Depends(get_db)):
     db.refresh(shipment)
 
     return serialize_shipment(shipment, carrier.name)
+

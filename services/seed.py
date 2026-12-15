@@ -12,7 +12,7 @@ Uso (desde el contenedor del backend):
 El script es reproducible: usa una semilla fija, así que cada ejecución con el
 mismo número de envíos genera exactamente los mismos datos (salvo las fechas,
 que se calculan respecto a "ahora"). Es además re-ejecutable: vacía antes los
-envíos, marcas y transportistas (TRUNCATE ... RESTART IDENTITY CASCADE), de modo
+envíos, marcas, transportistas y servicios (TRUNCATE ... RESTART IDENTITY CASCADE), de modo
 que los id empiezan siempre en 1. La tabla `users` no se toca.
 """
 
@@ -25,7 +25,7 @@ from faker import Faker
 from sqlalchemy import insert, text
 
 from db import Base, SessionLocal, engine
-from models import Brand, Carrier, OrderStatus, Shipment
+from models import Brand, Carrier, OrderStatus, Service, Shipment
 
 SEED = 42
 BATCH_SIZE = 5000
@@ -51,6 +51,13 @@ BRANDS = [
     ("Harbor & Pine", "US"),
     ("Sunset Supply", "US"),
     ("Brightside Goods", "US"),
+]
+
+# Servicios del catálogo público de la web (mismos textos que uis/website/lib/data.ts).
+SERVICES = [
+    ("Almacén", "Almacenamos tu inventario en Los Ángeles y Zaragoza, y preparamos y empaquetamos cada pedido."),
+    ("Última milla", "Enviamos los pedidos a través de una red de 8 transportistas en Estados Unidos y España."),
+    ("Devoluciones", "Gestionamos lo que ocurre cuando un producto vuelve: aprobación, recogida y reacondicionado."),
 ]
 
 WAREHOUSES = {"US": "Los Ángeles, EE. UU.", "ES": "Zaragoza, España"}
@@ -133,7 +140,7 @@ def build_shipment(
 
 
 def seed(total_shipments: int) -> None:
-    """Vacía y vuelve a poblar transportistas, marcas y `total_shipments` envíos."""
+    """Vacía y vuelve a poblar transportistas, marcas, servicios y `total_shipments` envíos."""
     rng = random.Random(SEED)
     Faker.seed(SEED)
     cities = {"US": Faker("en_US"), "ES": Faker("es_ES")}
@@ -145,11 +152,15 @@ def seed(total_shipments: int) -> None:
         # TRUNCATE vacía las tablas de golpe y es mucho más rápido que DELETE.
         # RESTART IDENTITY reinicia los id (las marcas vuelven a ser 1..6) y
         # CASCADE vacía también cualquier tabla que dependa de estas por clave foránea.
-        db.execute(text("TRUNCATE TABLE shipments, brands, carriers RESTART IDENTITY CASCADE"))
+        db.execute(text("TRUNCATE TABLE shipments, brands, carriers, services RESTART IDENTITY CASCADE"))
 
         carriers = [Carrier(name=name, country=country) for name, country in CARRIERS]
         brands = [Brand(name=name, country=country) for name, country in BRANDS]
-        db.add_all(carriers + brands)
+        services = [
+            Service(title=title, description=description, sort_order=order)
+            for order, (title, description) in enumerate(SERVICES, start=1)
+        ]
+        db.add_all(carriers + brands + services)
         db.flush()  # asigna los id sin cerrar la transacción
 
         carriers_by_country: dict[str, list[Carrier]] = {"US": [], "ES": []}
@@ -167,7 +178,10 @@ def seed(total_shipments: int) -> None:
 
         db.commit()
 
-    print(f"Listo: {len(CARRIERS)} transportistas, {len(BRANDS)} marcas, {total_shipments} envíos.")
+    print(
+        f"Listo: {len(CARRIERS)} transportistas, {len(BRANDS)} marcas, "
+        f"{len(SERVICES)} servicios, {total_shipments} envíos."
+    )
 
 
 if __name__ == "__main__":

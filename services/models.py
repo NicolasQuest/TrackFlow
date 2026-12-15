@@ -58,3 +58,11 @@ class Shipment(Base):
 
     brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id"), index=True)
     carrier_id: Mapped[int] = mapped_column(ForeignKey("carriers.id"))
+
+class Service(Base):
+    __tablename__ = "services"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(100), unique=True)
+    description: Mapped[str] = mapped_column(String(500))
+    sort_order: Mapped[int] = mapped_column(index=True)
