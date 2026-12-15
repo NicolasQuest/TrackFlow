@@ -1,13 +1,3 @@
-/** Un servicio de TrackFlow mostrado en una tarjeta. */
-export type Service = {
-  /** Número ordinal que se muestra como adorno (por ejemplo, "01"). */
-  number: string;
-  /** Nombre corto del servicio. */
-  title: string;
-  /** Descripción breve del servicio. */
-  description: string;
-};
-
 /** Un enlace de la navegación principal. */
 export type NavLink = {
   href: string;
@@ -18,4 +8,19 @@ export type NavLink = {
 export type ServiceResponse = {
   title: string;
   description: string;
+};
+
+/** Un servicio de TrackFlow mostrado en una tarjeta. */
+export type Service = ServiceResponse & {
+  /** Número ordinal que se muestra como adorno (por ejemplo, "01"). */
+  number: string;
+};
+
+/** Cifras globales de TrackFlow tal como las devuelve `GET /stats`. */
+export type StatsResponse = {
+  shipments_total: number;
+  on_time_pct: number;
+  brands: number;
+  carriers: number;
+  countries: number;
 };

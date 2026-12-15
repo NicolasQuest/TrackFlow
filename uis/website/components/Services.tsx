@@ -2,18 +2,19 @@
 
 import ServiceCard from "@/components/ServiceCard";
 import Spinner from "@/components/Spinner";
-import { useServices } from "@/hooks/useServices";
+import { useApi } from "@/hooks/useApi";
+import { fetchServices } from "@/lib/api";
 
 /**
  * Sección de servicios: tarjetas con lo que TrackFlow hace por las marcas,
  * cargadas desde la API (`GET /services`). Su identificador `servicios` es el
  * destino del enlace de la cabecera.
  *
- * Es un Client Component porque usa `useServices`. Muestra un indicador de
+ * Es un Client Component porque usa `useApi`. Muestra un indicador de
  * carga mientras llegan los datos y un aviso si la petición falla.
  */
 export default function Services() {
-  const { data, error, isLoading } = useServices();
+  const { data, error, isLoading } = useApi(() => fetchServices(), []);
 
   return (
     <section id="servicios" className="bg-paper text-ink">

@@ -1,4 +1,4 @@
-import type { ServiceResponse } from "./models";
+import type { ServiceResponse, StatsResponse } from "./models";
 
 /**
  * Hace un `GET` a la API y devuelve el JSON tipado.
@@ -24,3 +24,10 @@ async function apiGet<T>(path: string): Promise<T> {
  * @returns Los servicios ordenados, tal como los devuelve la API.
  */
 export const fetchServices = () => apiGet<ServiceResponse[]>("/services");
+
+/**
+ * Pide a la API las cifras globales de TrackFlow (`GET /stats`, público).
+ *
+ * @returns Totales de envíos, entregas a tiempo, marcas, transportistas y países.
+ */
+export const fetchStats = () => apiGet<StatsResponse>("/stats");
