@@ -73,3 +73,6 @@ export type KpisResponse = {
   open_incidents: number;
   on_time_pct: number;
 };
+
+/** Criterio de ordenación de la tabla de envíos. */
+export type ShipmentSortKey = "recent" | "weight" | "destination";
