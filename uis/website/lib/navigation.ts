@@ -6,6 +6,6 @@ import type { NavLink } from "@/lib/models";
  */
 export const NAV_LINKS: readonly NavLink[] = [
   { href: "#servicios", label: "Servicios" },
-  { href: "#estadisticas", label: "Cifras" },
+  { href: "#cifras", label: "Cifras" },
   { href: "#contacto", label: "Contacto" },
 ];
