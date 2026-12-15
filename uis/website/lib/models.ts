@@ -13,3 +13,9 @@ export type NavLink = {
   href: string;
   label: string;
 };
+
+/** Un servicio tal como lo devuelve `GET /services` (sin el número ordinal). */
+export type ServiceResponse = {
+  title: string;
+  description: string;
+};
