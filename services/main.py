@@ -15,7 +15,7 @@ from helpers import (
     serialize_shipment,
     today_midnight,
 )
-from models import Carrier, OrderStatus, Shipment
+from models import Carrier, OrderStatus, Shipment, Service
 from schemas import ShipmentCreate
 
 app = FastAPI()
@@ -159,3 +159,11 @@ def create_shipment(body: ShipmentCreate, db: Session = Depends(get_db)):
 
     return serialize_shipment(shipment, carrier.name)
 
+@app.get("/services")
+def list_services(db: Session = Depends(get_db)):
+
+    services = db.scalars(select(Service).order_by(Service.sort_order)).all()
+    return [
+        { "title": s.title, "description": s.description }
+        for s in services
+    ]
