@@ -1,10 +1,10 @@
+import os
 import logging
 import time
 from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 from fastapi.middleware.cors import CORSMiddleware
-import os
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -16,8 +16,8 @@ from helpers import (
     serialize_shipment,
     today_midnight,
 )
-from models import Carrier, OrderStatus, Shipment, Service
-from schemas import ShipmentCreate
+from models import Carrier, OrderStatus, Shipment, Service, Brand
+from schemas import ShipmentCreate, StatsResponse
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 
@@ -176,3 +176,27 @@ def list_services(db: Session = Depends(get_db)):
         { "title": s.title, "description": s.description }
         for s in services
     ]
+
+@app.get("/stats", response_model = StatsResponse)
+def getStats(db: Session = Depends(get_db)):
+    row = db.execute(select(
+        func.count().label("total"),
+        func.count().filter(Shipment.status == OrderStatus.DELIVERED).label("delivered"),
+        func.count().filter(
+            Shipment.status == OrderStatus.DELIVERED,
+            Shipment.delivered_at <= Shipment.promised_at
+        ).label("on_time")
+        ).select_from(Shipment)).one()
+
+    on_time_pct = round(row.on_time / row.delivered * 100, 1) if row.delivered else 0.0
+    brands = db.scalar(select(func.count()).select_from(Brand))
+    carriers = db.scalar(select(func.count()).select_from(Carrier))
+    countries = db.scalar(select(func.count(func.distinct(Brand.country))))
+
+    return {
+        "shipments_total": row.total,
+        "on_time_pct": on_time_pct,
+        "brands": brands,
+        "carriers": carriers,
+        "countries": countries,
+    }

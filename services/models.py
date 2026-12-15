@@ -66,3 +66,4 @@ class Service(Base):
     title: Mapped[str] = mapped_column(String(100), unique=True)
     description: Mapped[str] = mapped_column(String(500))
     sort_order: Mapped[int] = mapped_column(index=True)
+
