@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
-import MobileMenu from "@/components/MobileMenu";
+import { LazyMobileMenu } from "@/components/lazy";
 import { NAV_LINKS } from "@/lib/navigation";
 
 /**
@@ -37,7 +37,7 @@ export default function Header() {
           Solicitar demo
         </Link>
 
-        <MobileMenu links={NAV_LINKS} />
+        <LazyMobileMenu links={NAV_LINKS} />
       </div>
     </header>
   );
