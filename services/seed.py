@@ -11,8 +11,9 @@ Uso (desde el contenedor del backend):
 
 El script es reproducible: usa una semilla fija, así que cada ejecución con el
 mismo número de envíos genera exactamente los mismos datos (salvo las fechas,
-que se calculan respecto a "ahora"). Es además re-ejecutable: borra antes los
-envíos, marcas y transportistas existentes. La tabla `users` no se toca.
+que se calculan respecto a "ahora"). Es además re-ejecutable: vacía antes los
+envíos, marcas y transportistas (TRUNCATE ... RESTART IDENTITY CASCADE), de modo
+que los id empiezan siempre en 1. La tabla `users` no se toca.
 """
 
 import random
@@ -21,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from faker import Faker
-from sqlalchemy import delete, insert
+from sqlalchemy import insert, text
 
 from db import Base, SessionLocal, engine
 from models import Brand, Carrier, OrderStatus, Shipment
@@ -141,10 +142,10 @@ def seed(total_shipments: int) -> None:
     Base.metadata.create_all(bind=engine)
 
     with SessionLocal() as db:
-        # Orden de borrado: primero la tabla que tiene las claves foráneas.
-        db.execute(delete(Shipment))
-        db.execute(delete(Brand))
-        db.execute(delete(Carrier))
+        # TRUNCATE vacía las tablas de golpe y es mucho más rápido que DELETE.
+        # RESTART IDENTITY reinicia los id (las marcas vuelven a ser 1..6) y
+        # CASCADE vacía también cualquier tabla que dependa de estas por clave foránea.
+        db.execute(text("TRUNCATE TABLE shipments, brands, carriers RESTART IDENTITY CASCADE"))
 
         carriers = [Carrier(name=name, country=country) for name, country in CARRIERS]
         brands = [Brand(name=name, country=country) for name, country in BRANDS]
