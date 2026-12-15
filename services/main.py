@@ -1,13 +1,22 @@
 import logging
 import time
 from datetime import datetime, timedelta
+from decimal import Decimal
+from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from db import Base, engine, get_db
-from models import Brand, OrderStatus, Shipment, Carrier
+from helpers import (
+    DEFAULT_DELIVERY_DAYS,
+    get_brand_or_404,
+    serialize_shipment,
+    today_midnight,
+)
+from models import Carrier, OrderStatus, Shipment
+from schemas import ShipmentCreate
 
 app = FastAPI()
 Base.metadata.create_all(bind=engine)
@@ -15,9 +24,6 @@ Base.metadata.create_all(bind=engine)
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("api.timing")
 
-@app.get("/health")
-async def health_check():
-    return {"status": "ok"}
 
 @app.middleware("http")
 async def timing_middleware(request: Request, call_next):
@@ -30,19 +36,16 @@ async def timing_middleware(request: Request, call_next):
     )
     return response
 
-def get_brand_or_404(db: Session, brand_id: int):
-    brand = db.get(Brand, brand_id)
-    if brand is None:
-        raise HTTPException(status_code=404, detail="Marca no encontrada")
-    return brand
 
-def today_midnight():
-    return datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
+
 
 @app.get("/kpis")
 def get_kpis(brand_id: int, db: Session = Depends(get_db)):
     get_brand_or_404(db, brand_id)
-    
+
     shipments_today = db.scalar(select(func.count()).select_from(Shipment).where(
         Shipment.brand_id == brand_id,
         Shipment.created_at >= today_midnight())
@@ -64,7 +67,7 @@ def get_kpis(brand_id: int, db: Session = Depends(get_db)):
         Shipment.status == OrderStatus.DELIVERED
     ))
 
-    on_time_pct = round(on_time / delivered * 100, 1) if delivered else 0.0  
+    on_time_pct = round(on_time / delivered * 100, 1) if delivered else 0.0
 
     return {
         "brand_id": brand_id,
@@ -73,8 +76,9 @@ def get_kpis(brand_id: int, db: Session = Depends(get_db)):
         "on_time_pct": on_time_pct,
     }
 
+
 @app.get("/shipments/weekly")
-def get_weekly_shipments(brand_id:int, db: Session = Depends(get_db)):
+def get_weekly_shipments(brand_id: int, db: Session = Depends(get_db)):
     get_brand_or_404(db, brand_id)
 
     today = today_midnight()
@@ -101,13 +105,12 @@ def get_weekly_shipments(brand_id:int, db: Session = Depends(get_db)):
 
 @app.get("/shipments")
 def list_shipments(
-        brand_id:int,
-        status: OrderStatus | None= None,
+        brand_id: int,
+        status: OrderStatus | None = None,
         page: int = Query(1, ge=1),
         page_size: int = Query(20, ge=1, le=100),
         db: Session = Depends(get_db)
     ):
-
     get_brand_or_404(db, brand_id)
 
     query = select(Shipment, Carrier.name).join(Carrier).where(Shipment.brand_id == brand_id)
@@ -122,28 +125,36 @@ def list_shipments(
         .limit(page_size)
     ).all()
 
-    items = [
-        {
-            "id": s.id,
-            "tracking_number": s.tracking_number,
-            "carrier": carrier_name,
-            "origin": s.origin,
-            "destination": s.destination,
-            "status": s.status.value,
-            "weight_kg": float(s.weight_kg),
-            "created_at": s.created_at.isoformat(),
-            "promised_at": s.promised_at.isoformat(),
-            "delivered_at": s.delivered_at.isoformat() if s.delivered_at else None,
-        }
-        for s, carrier_name in rows
-    ]
-
     return {
-        "items": items,
+        "items": [serialize_shipment(s, carrier_name) for s, carrier_name in rows],
         "total": total,
         "page": page,
         "page_size": page_size,
     }
 
-# @app.get("/shipments/{id}")
-# def get_shipment(id:int, db:session = Depends(get_db)):
+
+@app.post("/shipments", status_code=201)
+def create_shipment(body: ShipmentCreate, db: Session = Depends(get_db)):
+    get_brand_or_404(db, body.brand_id)
+    carrier = db.get(Carrier, body.carrier_id)
+    if carrier is None:
+        raise HTTPException(status_code=404, detail="Transportista no encontrado")
+
+    now = datetime.now()
+    shipment = Shipment(
+        tracking_number=f"TF-{uuid4().hex[:8].upper()}",
+        status=OrderStatus.PENDING,
+        origin=body.origin,
+        destination=body.destination,
+        weight_kg=Decimal(str(body.weight_kg)),
+        created_at=now,
+        promised_at=now + timedelta(days=DEFAULT_DELIVERY_DAYS),
+        brand_id=body.brand_id,
+        carrier_id=body.carrier_id,
+    )
+
+    db.add(shipment)
+    db.commit()
+    db.refresh(shipment)
+
+    return serialize_shipment(shipment, carrier.name)
