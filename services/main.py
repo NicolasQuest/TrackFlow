@@ -3,7 +3,8 @@ import time
 from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
-
+from fastapi.middleware.cors import CORSMiddleware
+import os
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -18,7 +19,15 @@ from helpers import (
 from models import Carrier, OrderStatus, Shipment, Service
 from schemas import ShipmentCreate
 
+origins = os.environ["CORS_ORIGINS"].split(",")
+
 app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 Base.metadata.create_all(bind=engine)
 
 logging.basicConfig(level=logging.INFO)
