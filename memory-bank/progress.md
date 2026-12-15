@@ -2,20 +2,25 @@
 
 ## Estado del repositorio
 
-El repositorio está en fase de plantilla/arranque. El README raíz declara que no incluye aplicaciones ejecutables ni scripts globales. En `uis/` y `services/` solo están los README de orientación; las aplicaciones `uis/website`, `uis/backoffice` y el servicio backend aún no están creados. El único paquete con manifiesto es `packages/shared` (`@repo/shared-types`), sin scripts declarados.
+El repositorio ya no es solo plantilla. Hay un backend FastAPI (`services/`) con Postgres y un modelo de datos, y dos aplicaciones Next.js (`uis/website`, `uis/backoffice`) que muestran datos de ejemplo fijos y aún no consumen la API. El backend solo expone `GET /health`. Rama de trabajo: `feature/caching-optimisation`. El detalle técnico está en `techContext.md`.
 
 ## Trabajo registrado en este banco de memoria
 
 - Se sintetizó el contexto de negocio de TrackFlow desde la sección «BRIEFING: Bienvenido a TrackFlow» de `BRIEFING.md`.
 - Se revisaron los README raíz y de `uis/` y `services/` para registrar las ubicaciones de producto que prescribe la plantilla.
-- Se inventariaron manifests, carpetas y configuraciones técnicas visibles; no se encontró stack de aplicaciones implementado ni configuración de build/CI.
+- Se añadió el entorno Docker Compose (`uis`, `services`, `db`) con Postgres 16 y su volumen.
+- Se definió el modelo de datos (`brands`, `carriers`, `users`, `shipments` con enum de estado) y las tablas se crean al arrancar el backend.
+- Se creó `services/seed.py` y se verificó con 500 envíos (8 transportistas, 6 marcas); falta probarlo con volúmenes altos.
 
 ## Próximos pasos
 
-1. Al iniciar cada aplicación, crearla en su ubicación prevista (`uis/website`, `uis/backoffice` o `services/`) y documentar en su README la finalidad, tecnología y pasos de ejecución, como recomiendan los README de las carpetas.
-2. Antes de documentar o adoptar cualquier stack concreto, verificar los manifiestos y configuraciones reales de esa aplicación; el estado actual no permite afirmar que FastAPI, un framework frontend, un gestor de paquetes o un runner estén configurados.
-3. Actualizar este archivo cuando se añadan aplicaciones, decisiones arquitectónicas justificadas, funcionalidades, problemas o hitos verificables. La fuente de negocio es el briefing TrackFlow de `BRIEFING.md`.
+1. Probar el seed con un volumen alto (decenas de miles de envíos) y anotar el tamaño de las tablas.
+2. Añadir el middleware de timing a `main.py` (con `logging.basicConfig`) y medir la línea base.
+3. Crear los endpoints: `/kpis`, `/shipments/weekly`, `/shipments` (lista paginada con filtros), `/services` y una escritura (crear o actualizar un envío), y conectar el backoffice a la API.
+4. Cachear en FastAPI (TTL en memoria, clave acotada por marca o usuario, invalidación en las escrituras), volver a medir y documentar un endpoint que se decida no cachear.
+5. Frontend: Lazy Loading con `next/dynamic` en al menos dos componentes y un `useMemo` sobre un cálculo no trivial.
+6. Redactar `CACHING_REPORT.md` con decisiones, mediciones antes y después e intercambios frescura/rendimiento.
 
 ## Evidencia consultada
 
-`README.md`, `BRIEFING.md`, `uis/README.md`, `services/README.md`, `packages/shared/package.json` y el inventario de archivos del repositorio al crear este documento.
+`README.md`, `BRIEFING.md`, `uis/README.md`, `services/README.md`, `docker-compose.yml`, `services/` (`main.py`, `db.py`, `models.py`, `seed.py`, `requirements.txt`), `uis/*/package.json` y el estado de la base de datos tras ejecutar el seed.
