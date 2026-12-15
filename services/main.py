@@ -2,12 +2,12 @@ import logging
 import time
 from datetime import datetime, timedelta
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from db import Base, engine, get_db
-from models import Brand, OrderStatus, Shipment
+from models import Brand, OrderStatus, Shipment, Carrier
 
 app = FastAPI()
 Base.metadata.create_all(bind=engine)
@@ -98,3 +98,52 @@ def get_weekly_shipments(brand_id:int, db: Session = Depends(get_db)):
 
     return result
 
+
+@app.get("/shipments")
+def list_shipments(
+        brand_id:int,
+        status: OrderStatus | None= None,
+        page: int = Query(1, ge=1),
+        page_size: int = Query(20, ge=1, le=100),
+        db: Session = Depends(get_db)
+    ):
+
+    get_brand_or_404(db, brand_id)
+
+    query = select(Shipment, Carrier.name).join(Carrier).where(Shipment.brand_id == brand_id)
+    if status is not None:
+        query = query.where(Shipment.status == status)
+
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+
+    rows = db.execute(
+        query.order_by(Shipment.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+
+    items = [
+        {
+            "id": s.id,
+            "tracking_number": s.tracking_number,
+            "carrier": carrier_name,
+            "origin": s.origin,
+            "destination": s.destination,
+            "status": s.status.value,
+            "weight_kg": float(s.weight_kg),
+            "created_at": s.created_at.isoformat(),
+            "promised_at": s.promised_at.isoformat(),
+            "delivered_at": s.delivered_at.isoformat() if s.delivered_at else None,
+        }
+        for s, carrier_name in rows
+    ]
+
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+# @app.get("/shipments/{id}")
+# def get_shipment(id:int, db:session = Depends(get_db)):
