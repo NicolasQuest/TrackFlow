@@ -1,26 +1,18 @@
-import KpiCard from "@/components/KpiCard";
-import ShipmentsTable from "@/components/ShipmentsTable";
-import WeeklyChart from "@/components/WeeklyChart";
-import { KPIS, SHIPMENTS, WEEKLY_SHIPMENTS } from "@/lib/data";
+import KpiSection from "@/components/KpiSection";
+import ShipmentsSection from "@/components/ShipmentsSection";
+import WeeklySection from "@/components/WeeklySection";
 
 /**
  * Página principal del backoffice: indicadores, gráfico semanal y últimos
- * envíos, con datos de ejemplo de `lib/data.ts`.
+ * envíos, todos con datos reales de la API.
  */
 export default function Dashboard() {
   return (
     <main className="flex flex-col gap-6 p-6">
-      <section
-        aria-label="Indicadores clave"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        {KPIS.map((kpi) => (
-          <KpiCard key={kpi.label} {...kpi} />
-        ))}
-      </section>
-
-      <WeeklyChart data={WEEKLY_SHIPMENTS} />
-      <ShipmentsTable shipments={SHIPMENTS} />
+      {/* Marca fija hasta que exista un selector de marca. */}
+      <KpiSection brandId={1} />
+      <WeeklySection brandId={1} />
+      <ShipmentsSection brandId={1} />
     </main>
   );
 }

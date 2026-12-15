@@ -14,9 +14,11 @@ export default function KpiCard({ label, value, format, delta }: Kpi) {
     <Card as="article">
       <p className="text-sm text-ink/70">{label}</p>
       <p className="mt-2 font-serif text-4xl text-ink">{shown}</p>
-      <p className="mt-2 text-sm text-ink/70">
-        {formatDelta(delta)} vs. semana anterior
-      </p>
+      {delta !== undefined && (
+        <p className="mt-2 text-sm text-ink/70">
+          {formatDelta(delta)} vs. semana anterior
+        </p>
+      )}
     </Card>
   );
 }

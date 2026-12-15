@@ -49,3 +49,21 @@ export function formatDecimal(value: number): string {
     maximumFractionDigits: 1,
   }).format(value);
 }
+
+/**
+ * Devuelve el día de la semana abreviado de una fecha ISO.
+ *
+ * Se interpreta en UTC para que `2026-12-14` sea siempre lunes, sin depender
+ * de la zona horaria del navegador.
+ *
+ * @param isoDate Fecha en formato `YYYY-MM-DD`.
+ * @returns Cadena como "Lun".
+ */
+export function formatWeekday(isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  const label = new Intl.DateTimeFormat("es-ES", {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(date);
+  return label.charAt(0).toUpperCase() + label.slice(1).replace(".", "");
+}

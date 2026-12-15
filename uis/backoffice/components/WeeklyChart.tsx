@@ -15,7 +15,8 @@ type WeeklyChartProps = {
  * La altura de cada barra es proporcional al máximo de la serie.
  */
 export default function WeeklyChart({ data }: WeeklyChartProps) {
-  const max = Math.max(...data.map((item) => item.total));
+  // `|| 1` evita dividir por cero si todos los días valen 0.
+  const max = Math.max(...data.map((item) => item.total)) || 1;
 
   return (
     <Card>
