@@ -1,11 +1,17 @@
-import os
 import logging
+import os
 import time
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
-from fastapi.middleware.cors import CORSMiddleware
+
+from anyio import from_thread
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi_cache import FastAPICache
+from fastapi_cache.backends.inmemory import InMemoryBackend
+from fastapi_cache.decorator import cache
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -21,7 +27,12 @@ from schemas import ShipmentCreate, StatsResponse
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app:FastAPI):
+    FastAPICache.init(InMemoryBackend())
+    yield
+
+app = FastAPI(lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -33,6 +44,13 @@ Base.metadata.create_all(bind=engine)
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("api.timing")
 
+def key_without_db(func, namespace: str = "", *, kwargs: dict, **_) -> str:
+    parts = []
+    for name, value in sorted(kwargs.items()):
+        if name != "db":
+            parts.append(f"{name}={value}")
+    params = ",".join(parts)
+    return f"{namespace}:{params}:"
 
 @app.middleware("http")
 async def timing_middleware(request: Request, call_next):
@@ -52,6 +70,7 @@ async def health_check():
 
 
 @app.get("/kpis")
+@cache(expire=60, namespace="kpis", key_builder=key_without_db)
 def get_kpis(brand_id: int, db: Session = Depends(get_db)):
     get_brand_or_404(db, brand_id)
 
@@ -166,9 +185,13 @@ def create_shipment(body: ShipmentCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(shipment)
 
+    from_thread.run(FastAPICache.clear, f"kpis:brand_id={body.brand_id}:")
+    from_thread.run(FastAPICache.clear, "stats")
+
     return serialize_shipment(shipment, carrier.name)
 
 @app.get("/services")
+@cache(expire=3600, namespace="services", key_builder=key_without_db)
 def list_services(db: Session = Depends(get_db)):
 
     services = db.scalars(select(Service).order_by(Service.sort_order)).all()
@@ -178,7 +201,8 @@ def list_services(db: Session = Depends(get_db)):
     ]
 
 @app.get("/stats", response_model = StatsResponse)
-def getStats(db: Session = Depends(get_db)):
+@cache(expire=300, namespace="stats", key_builder=key_without_db)
+def get_stats(db: Session = Depends(get_db)):
     row = db.execute(select(
         func.count().label("total"),
         func.count().filter(Shipment.status == OrderStatus.DELIVERED).label("delivered"),

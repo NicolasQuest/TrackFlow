@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { use, useMemo, useState } from "react";
 import Card from "@/components/Card";
 import ShipmentsTable from "@/components/ShipmentsTable";
 import ShipmentsToolbar from "@/components/ShipmentsToolbar";
@@ -45,7 +45,7 @@ export default function ShipmentsSection({ brandId }: ShipmentsSectionProps) {
   const rows = data?.items ?? NO_ROWS;
 
   /** Transportistas que aparecen en las filas, sin repetir y ordenados. */
-  const carriers = [...new Set(rows.map((shipment) => shipment.carrier))].sort();
+  const carriers = useMemo(() => [...new Set(rows.map((shipment) => shipment.carrier))].sort(), [rows]);
 
   const visible = useMemo(() => { 
     const text = query.trim().toLowerCase();
