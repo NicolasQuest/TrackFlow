@@ -1,0 +1,226 @@
+import logging
+import os
+import time
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
+from decimal import Decimal
+from uuid import uuid4
+
+from anyio import from_thread
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi_cache import FastAPICache
+from fastapi_cache.backends.inmemory import InMemoryBackend
+from fastapi_cache.decorator import cache
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from db import Base, engine, get_db
+from helpers import (
+    DEFAULT_DELIVERY_DAYS,
+    get_brand_or_404,
+    serialize_shipment,
+    today_midnight,
+)
+from models import Carrier, OrderStatus, Shipment, Service, Brand
+from schemas import ShipmentCreate, StatsResponse
+
+origins = os.environ["CORS_ORIGINS"].split(",")
+
+@asynccontextmanager
+async def lifespan(app:FastAPI):
+    FastAPICache.init(InMemoryBackend())
+    yield
+
+app = FastAPI(lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
+Base.metadata.create_all(bind=engine)
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("api.timing")
+
+def key_without_db(func, namespace: str = "", *, kwargs: dict, **_) -> str:
+    parts = []
+    for name, value in sorted(kwargs.items()):
+        if name != "db":
+            parts.append(f"{name}={value}")
+    params = ",".join(parts)
+    return f"{namespace}:{params}:"
+
+@app.middleware("http")
+async def timing_middleware(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration = (time.perf_counter() - start) * 1000  # ms
+
+    logger.info(
+        f"{request.method} {request.url.path} → {response.status_code} | {duration:.1f}ms"
+    )
+    return response
+
+
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
+
+
+@app.get("/kpis")
+@cache(expire=60, namespace="kpis", key_builder=key_without_db)
+def get_kpis(brand_id: int, db: Session = Depends(get_db)):
+    get_brand_or_404(db, brand_id)
+
+    shipments_today = db.scalar(select(func.count()).select_from(Shipment).where(
+        Shipment.brand_id == brand_id,
+        Shipment.created_at >= today_midnight())
+    )
+
+    open_incidents = db.scalar(select(func.count()).select_from(Shipment).where(
+        Shipment.brand_id == brand_id,
+        Shipment.status == OrderStatus.INCIDENT
+    ))
+
+    on_time = db.scalar(select(func.count()).select_from(Shipment).where(
+        Shipment.brand_id == brand_id,
+        Shipment.status == OrderStatus.DELIVERED,
+        Shipment.delivered_at <= Shipment.promised_at
+    ))
+
+    delivered = db.scalar(select(func.count()).select_from(Shipment).where(
+        Shipment.brand_id == brand_id,
+        Shipment.status == OrderStatus.DELIVERED
+    ))
+
+    on_time_pct = round(on_time / delivered * 100, 1) if delivered else 0.0
+
+    return {
+        "brand_id": brand_id,
+        "shipments_today": shipments_today,
+        "open_incidents": open_incidents,
+        "on_time_pct": on_time_pct,
+    }
+
+
+@app.get("/shipments/weekly")
+def get_weekly_shipments(brand_id: int, db: Session = Depends(get_db)):
+    get_brand_or_404(db, brand_id)
+
+    today = today_midnight()
+    start = today - timedelta(days=6)
+    day = func.date(Shipment.created_at)
+
+    rows = db.execute(select(
+        day.label("day"), func.count().label("total"))
+        .where(Shipment.brand_id == brand_id, Shipment.created_at >= start)
+        .group_by(day)
+        .order_by(day)
+    ).all()
+
+    # Los días sin envíos no salen en la consulta: se rellenan con 0 para que
+    # el gráfico siempre reciba 7 puntos.
+    totals = {row.day: row.total for row in rows}
+    result = []
+    for i in range(7):
+        d = (start + timedelta(days=i)).date()
+        result.append({"day": d.isoformat(), "total": totals.get(d, 0)})
+
+    return result
+
+
+@app.get("/shipments")
+def list_shipments(
+        brand_id: int,
+        status: OrderStatus | None = None,
+        page: int = Query(1, ge=1),
+        page_size: int = Query(20, ge=1, le=100),
+        db: Session = Depends(get_db)
+    ):
+    get_brand_or_404(db, brand_id)
+
+    query = select(Shipment, Carrier.name).join(Carrier).where(Shipment.brand_id == brand_id)
+    if status is not None:
+        query = query.where(Shipment.status == status)
+
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+
+    rows = db.execute(
+        query.order_by(Shipment.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+
+    return {
+        "items": [serialize_shipment(s, carrier_name) for s, carrier_name in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+@app.post("/shipments", status_code=201)
+def create_shipment(body: ShipmentCreate, db: Session = Depends(get_db)):
+    get_brand_or_404(db, body.brand_id)
+    carrier = db.get(Carrier, body.carrier_id)
+    if carrier is None:
+        raise HTTPException(status_code=404, detail="Transportista no encontrado")
+
+    now = datetime.now()
+    shipment = Shipment(
+        tracking_number=f"TF-{uuid4().hex[:8].upper()}",
+        status=OrderStatus.PENDING,
+        origin=body.origin,
+        destination=body.destination,
+        weight_kg=Decimal(str(body.weight_kg)),
+        created_at=now,
+        promised_at=now + timedelta(days=DEFAULT_DELIVERY_DAYS),
+        brand_id=body.brand_id,
+        carrier_id=body.carrier_id,
+    )
+
+    db.add(shipment)
+    db.commit()
+    db.refresh(shipment)
+
+    from_thread.run(FastAPICache.clear, f"kpis:brand_id={body.brand_id}:")
+    from_thread.run(FastAPICache.clear, "stats")
+
+    return serialize_shipment(shipment, carrier.name)
+
+@app.get("/services")
+@cache(expire=3600, namespace="services", key_builder=key_without_db)
+def list_services(db: Session = Depends(get_db)):
+
+    services = db.scalars(select(Service).order_by(Service.sort_order)).all()
+    return [
+        { "title": s.title, "description": s.description }
+        for s in services
+    ]
+
+@app.get("/stats", response_model = StatsResponse)
+@cache(expire=300, namespace="stats", key_builder=key_without_db)
+def get_stats(db: Session = Depends(get_db)):
+    row = db.execute(select(
+        func.count().label("total"),
+        func.count().filter(Shipment.status == OrderStatus.DELIVERED).label("delivered"),
+        func.count().filter(
+            Shipment.status == OrderStatus.DELIVERED,
+            Shipment.delivered_at <= Shipment.promised_at
+        ).label("on_time")
+        ).select_from(Shipment)).one()
+
+    on_time_pct = round(row.on_time / row.delivered * 100, 1) if row.delivered else 0.0
+    brands = db.scalar(select(func.count()).select_from(Brand))
+    carriers = db.scalar(select(func.count()).select_from(Carrier))
+    countries = db.scalar(select(func.count(func.distinct(Brand.country))))
+
+    return {
+        "shipments_total": row.total,
+        "on_time_pct": on_time_pct,
+        "brands": brands,
+        "carriers": carriers,
+        "countries": countries,
+    }
