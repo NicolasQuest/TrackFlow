@@ -4,6 +4,13 @@ import { useActionState } from "react";
 import { login } from "@/app/actions/auth";
 
 
+/**
+ * Formulario de inicio de sesión.
+ *
+ * Es un Client Component porque usa `useActionState`: envía los campos a la
+ * Server Action `login`, deshabilita el botón mientras se envía y muestra el
+ * error devuelto, conservando el usuario escrito.
+ */
 export default function LoginForm() {
 
     const [state, formAction, pending] = useActionState(login, undefined);

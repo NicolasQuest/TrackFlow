@@ -24,6 +24,11 @@ bearer_scheme = HTTPBearer(auto_error=False)
 DUMMY_HASH = password_hash.hash("dummy")
 
 def authenticate_user(db: Session, username: str, password: str) -> User | None:
+    """Devuelve el usuario si las credenciales son correctas, o `None`.
+
+    Si el usuario no existe también se verifica un hash falso, para que la
+    respuesta tarde lo mismo y no se pueda averiguar qué usuarios existen.
+    """
     user = db.scalar(select(User).where(User.username == username))
     if user is None:
         password_hash.verify(password, DUMMY_HASH)
@@ -35,6 +40,7 @@ def authenticate_user(db: Session, username: str, password: str) -> User | None:
     
 
 def create_access_token(user:User) -> str:
+    """Crea el JWT del usuario (HS256) con `sub`, `brand_id`, `jti`, `iat` y `exp`."""
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user.id),
@@ -46,6 +52,7 @@ def create_access_token(user:User) -> str:
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 def unauthorized() -> HTTPException:
+    """Construye el 401 con `WWW-Authenticate: Bearer` que usan todas las rutas privadas."""
     return HTTPException(
         status_code= status.HTTP_401_UNAUTHORIZED,
         detail= "No autenticado",
@@ -57,6 +64,10 @@ def get_current_user(
         db: Session = Depends(get_db)
     ) -> User:
 
+    """Dependencia de FastAPI: devuelve el usuario del token `Bearer` o lanza 401.
+
+    Falla si falta el token, es inválido o está caducado, o si el usuario ya no existe.
+    """
     if credentials is None:
         raise unauthorized()
 

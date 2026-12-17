@@ -1,6 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, isTokenExpired } from "@/lib/session";
 
+/**
+ * Comprobación optimista de sesión antes de servir una página del backoffice.
+ *
+ * Sin cookie de sesión (o con el token caducado) redirige a `/login`; con
+ * sesión válida, redirige de `/login` a `/`. No valida la firma del token (el
+ * proxy no tiene `JWT_SECRET`): eso lo hace la API, y ante un 401 `apiGet`
+ * redirige a `/login`.
+ *
+ * @param request Petición entrante.
+ * @returns Una redirección o `NextResponse.next()` para dejarla pasar.
+ */
 export function proxy(request: NextRequest) {
     const token = request.cookies.get(SESSION_COOKIE)?.value;
     const hasSession = !!token && !isTokenExpired(token);
@@ -16,6 +27,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
 }
 
+/** Rutas donde se ejecuta el proxy: todas salvo assets y archivos estáticos. */
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };

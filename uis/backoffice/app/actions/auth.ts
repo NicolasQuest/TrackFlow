@@ -4,8 +4,21 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE } from "@/lib/session";
 
+/** Estado que devuelve `login` al formulario: mensaje de error y usuario escrito. */
 type LoginState = { error?: string, username?: string};
 
+/**
+ * Inicia sesión: valida las credenciales contra `POST /auth/login` de la API
+ * y guarda el token en una cookie `httpOnly`.
+ *
+ * Es una Server Action pensada para `useActionState`. Si todo va bien,
+ * redirige a `/`; si no, devuelve un mensaje genérico (sin detalles de la
+ * API) para que el formulario lo muestre.
+ *
+ * @param _prev Estado de la ejecución anterior (no se usa).
+ * @param formData Campos `username` y `password` del formulario.
+ * @returns El estado con el error; no devuelve nada si el login es correcto.
+ */
 export async function login(_prev: LoginState | undefined, formData: FormData): Promise<LoginState> {
     const username = formData.get("username")
     const password = formData.get("password")
@@ -40,6 +53,11 @@ export async function login(_prev: LoginState | undefined, formData: FormData): 
     redirect("/")
 }
 
+/**
+ * Cierra la sesión: borra la cookie y redirige a `/login`.
+ *
+ * El token sigue siendo válido en la API hasta que caduque (no hay revocación).
+ */
 export async function logout(){
     (await cookies()).delete(SESSION_COOKIE);
     redirect("/login");
