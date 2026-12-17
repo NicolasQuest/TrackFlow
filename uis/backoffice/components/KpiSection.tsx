@@ -1,8 +1,4 @@
-"use client";
-
 import KpiCard from "@/components/KpiCard";
-import Spinner from "@/components/Spinner";
-import { useApi } from "@/hooks/useApi";
 import { fetchKpis } from "@/lib/api";
 import type { Kpi, KpisResponse } from "@/lib/models";
 
@@ -29,32 +25,29 @@ function toKpis(data: KpisResponse): Kpi[] {
 /**
  * Sección de indicadores clave con datos reales de la API.
  *
- * Es un Client Component porque usa `useApi`. Muestra un indicador de carga
- * mientras llegan los datos y un aviso si la petición falla.
+ * Es un Server Component asíncrono: pide los datos en el servidor y, mientras
+ * llegan, la página muestra el `fallback` del `Suspense` que la envuelve. Si la
+ * petición falla, muestra un aviso en lugar de romper la página.
  */
-export default function KpiSection({ brandId }: KpiSectionProps) {
-  const { data, error, isLoading } = useApi(() => fetchKpis(brandId), [brandId]);
-
-  return (
-    <section
-      aria-label="Indicadores clave"
-      aria-busy={isLoading}
-      className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-    >
-      {isLoading && (
-        <div className="col-span-full">
-          <Spinner label="Cargando indicadores" />
-        </div>
-      )}
-      {!isLoading && error && (
+export default async function KpiSection({ brandId }: KpiSectionProps) {
+  let data: KpisResponse;
+  try {
+    data = await fetchKpis(brandId);
+  } catch {
+    return (
+      <section aria-label="Indicadores clave" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <p role="alert" className="col-span-full text-sm text-ink/70">
           No se pudieron cargar los indicadores. Inténtalo de nuevo más tarde.
         </p>
-      )}
-      {!isLoading &&
-        !error &&
-        data &&
-        toKpis(data).map((kpi) => <KpiCard key={kpi.label} {...kpi} />)}
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label="Indicadores clave" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {toKpis(data).map((kpi) => (
+        <KpiCard key={kpi.label} {...kpi} />
+      ))}
     </section>
   );
 }

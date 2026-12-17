@@ -1,22 +1,16 @@
 "use client";
 
-import { use, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Card from "@/components/Card";
 import ShipmentsTable from "@/components/ShipmentsTable";
 import ShipmentsToolbar from "@/components/ShipmentsToolbar";
-import Spinner from "@/components/Spinner";
-import { useApi } from "@/hooks/useApi";
-import { fetchShipments } from "@/lib/api";
-import type { Shipment, ShipmentSortKey } from "@/lib/models";
+import type { Shipment, ShipmentSortKey, ShipmentsResponse } from "@/lib/models";
 
 /** Propiedades de la sección de envíos. */
 type ShipmentsSectionProps = {
-  /** Marca cuyos envíos se muestran. */
-  brandId: number;
+  /** Envíos pedidos en el servidor por `ShipmentsData`; `null` si la petición falló. */
+  data: ShipmentsResponse | null;
 };
-
-/** Cantidad de envíos que se piden a la API (el máximo que admite el endpoint). */
-const PAGE_SIZE = 100;
 
 /**
  * Lista vacía estable. Mientras no hay datos se usa esta constante en lugar de
@@ -27,17 +21,13 @@ const NO_ROWS: readonly Shipment[] = [];
 /**
  * Tabla de envíos recientes con búsqueda, filtro por transportista y orden.
  *
- * Es un Client Component porque usa `useApi` y guarda el estado de la barra.
- * Pide los envíos más recientes de la marca y el filtrado y la ordenación se
- * hacen en el cliente sobre esas filas. Muestra carga o error dentro de la
- * misma tarjeta.
+ * Es un Client Component porque guarda el estado de la barra (texto,
+ * transportista y orden). No pide datos: los recibe por props de
+ * `ShipmentsData` (Server Component). El filtrado y la ordenación se hacen en
+ * el cliente sobre esas filas. Si `data` es `null`, muestra un aviso de error
+ * dentro de la misma tarjeta.
  */
-export default function ShipmentsSection({ brandId }: ShipmentsSectionProps) {
-  const { data, error, isLoading } = useApi(
-    () => fetchShipments(brandId, 1, PAGE_SIZE),
-    [brandId],
-  );
-
+export default function ShipmentsSection({ data }: ShipmentsSectionProps) {
   const [query, setQuery] = useState("");
   const [carrier, setCarrier] = useState("");
   const [sortKey, setSortKey] = useState<ShipmentSortKey>("recent");
@@ -68,22 +58,17 @@ export default function ShipmentsSection({ brandId }: ShipmentsSectionProps) {
     }
 
     return sorted;
-
   }, [rows, query, carrier, sortKey]);
 
   return (
     <Card id="envios">
       <h2 className="font-serif text-2xl text-ink">Envíos recientes</h2>
 
-      {isLoading && <Spinner label="Cargando envíos" />}
-
-      {!isLoading && error && (
+      {data === null ? (
         <p role="alert" className="mt-4 text-sm text-ink/70">
           No se pudieron cargar los envíos. Inténtalo de nuevo más tarde.
         </p>
-      )}
-
-      {!isLoading && !error && data && (
+      ) : (
         <>
           <ShipmentsToolbar
             query={query}

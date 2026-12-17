@@ -6,12 +6,15 @@ import type { KpisResponse, WeeklyPoint, ShipmentsResponse } from "./models";
  * Centraliza lo que se repetiría en cada endpoint: la URL base, la
  * comprobación del estado y la conversión a JSON.
  *
+ * No se cachea en Next (`no-store`): son datos de una marca y la caché la hace
+ * FastAPI, con invalidación al crear un envío.
+ *
  * @param path Ruta de la API, con su query string (por ejemplo, `/kpis?brand_id=1`).
  * @returns El cuerpo de la respuesta, ya convertido a `T`.
  * @throws Error si la API responde con un estado distinto de 2xx.
  */
 async function apiGet<T>(path: string): Promise<T> {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`);
+    const res = await fetch(`${process.env.API_URL}${path}`, { cache: "no-store" });
     if (!res.ok) {
         throw new Error(`Error ${res.status} al pedir ${path}`);
     }

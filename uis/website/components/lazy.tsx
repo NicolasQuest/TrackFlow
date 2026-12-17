@@ -11,10 +11,9 @@ import dynamic from "next/dynamic";
  * el código seguiría en el paquete principal y no habría ninguna mejora.
  *
  * Se mantiene el renderizado en servidor (por defecto): el HTML inicial ya
- * incluye estos componentes. Así no hay saltos de diseño y el ancla `#cifras`
- * funciona desde el primer momento.
+ * incluye estos componentes. Así no hay saltos de diseño.
  *
- * Resultado medido (build de producción): ambos componentes son pequeños (unos
+ * Resultado medido (build de producción): los componentes eran pequeños (unos
  * pocos KB), así que NO hay un ahorro de bytes significativo en la carga
  * inicial. Con el SSR activado, el código queda en chunks separados, pero Next
  * sigue pidiéndolos al cargar la página, por lo que su descarga no se retrasa.
@@ -22,21 +21,14 @@ import dynamic from "next/dynamic";
  * un editor); esta estructura deja preparado ese caso para cuando el sitio
  * crezca.
  *
+ * `Stats` ya no se carga aquí: pasó a ser un Server Component asíncrono, que no
+ * envía JavaScript al navegador, y su carga se difiere con `Suspense` (streaming).
+ * Además, un Server Component asíncrono no puede importarse desde un archivo de cliente.
+ *
  * Qué NO se difiere y por qué: `Hero` (su imagen es el LCP), `Services` (se ve
  * al cargar y diferirlo solo retrasaría su petición a `/services`), y `Header`
  * y `Contact` (son de servidor y no envían JavaScript).
  */
-
-/**
- * Sección de cifras (`GET /stats`).
- *
- * Justificación: está por debajo del pliegue, el visitante puede no llegar a
- * verla y arrastra su propia petición, los formateadores `Intl` y `StatCard`.
- * Compromiso: su petición sale algo más tarde, porque primero hay que bajar el
- * chunk (visible en la cascada de red), y no reduce los bytes iniciales (ver
- * la medición de arriba).
- */
-export const LazyStats = dynamic(() => import("./Stats"));
 
 /**
  * Menú desplegable para móvil.
