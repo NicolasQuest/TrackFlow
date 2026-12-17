@@ -1,4 +1,4 @@
-from sqlalchemy import String, ForeignKey, DateTime, Numeric, func
+from sqlalchemy import String, ForeignKey, DateTime, Numeric, UniqueConstraint, CheckConstraint
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
@@ -12,7 +12,6 @@ class OrderStatus(enum.Enum):
     SENT = "enviado"
     DELIVERED = "entregado"
     INCIDENT = "incidencia"
-
 class Brand(Base):
     __tablename__ = "brands"
 
@@ -68,3 +67,32 @@ class Service(Base):
     description: Mapped[str] = mapped_column(String(500))
     sort_order: Mapped[int] = mapped_column(index=True)
 
+class Warehouse(Base):
+    __tablename__ = "warehouses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(100), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
+    country: Mapped[str] = mapped_column(String(2))
+
+class Product(Base):
+    __tablename__ = "products"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sku: Mapped[str] = mapped_column(String(100), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
+    category: Mapped[str] = mapped_column(String(40))
+    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id"), index=True)
+
+class StockLevel(Base):
+    __tablename__ = "stock_levels"
+    __table_args__ = (
+        UniqueConstraint("product_id", "warehouse_id"),
+        CheckConstraint("quantity >= 0"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    warehouse_id: Mapped[int] = mapped_column(ForeignKey("warehouses.id"), index=True)
+    quantity: Mapped[int] = mapped_column(default=0)
+    min_stock: Mapped[int] = mapped_column(default=0)
