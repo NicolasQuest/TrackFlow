@@ -9,8 +9,6 @@ class ShipmentCreate(BaseModel):
 
     El resto de campos (tracking, estado, fechas) los decide el servidor.
     """
-
-    brand_id: int
     carrier_id: int
     origin: str = Field(min_length=1, max_length=100)
     destination: str = Field(min_length=1, max_length=100)

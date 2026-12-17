@@ -1,5 +1,6 @@
 import Logo from "@/components/Logo";
 import { LazyMobileNav } from "@/components/lazy";
+import { logout } from "@/app/actions/auth";
 
 /**
  * Barra superior del panel: en móvil muestra el logo (el menú lateral está
@@ -17,6 +18,11 @@ export default function Topbar() {
       </div>
 
       <div className="flex items-center gap-3">
+        <form action={logout}>
+          <button type="submit" className="text-sm text-ink/70">
+            Salir
+          </button>
+        </form>
         <span
           aria-hidden="true"
           className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-sm font-medium text-accent-foreground"

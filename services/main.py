@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi_cache import FastAPICache
 from fastapi_cache.backends.inmemory import InMemoryBackend
 from fastapi_cache.decorator import cache
-from auth import JWT_EXPIRES_MINUTES,  authenticate_user, create_access_token
+from auth import JWT_EXPIRES_MINUTES,  authenticate_user, create_access_token, get_current_brand_id
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -84,8 +84,7 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
 
 @app.get("/kpis")
 @cache(expire=60, namespace="kpis", key_builder=key_without_db)
-def get_kpis(brand_id: int, db: Session = Depends(get_db)):
-    get_brand_or_404(db, brand_id)
+def get_kpis(brand_id: int = Depends(get_current_brand_id), db: Session = Depends(get_db)):
 
     shipments_today = db.scalar(select(func.count()).select_from(Shipment).where(
         Shipment.brand_id == brand_id,
@@ -119,8 +118,7 @@ def get_kpis(brand_id: int, db: Session = Depends(get_db)):
 
 
 @app.get("/shipments/weekly")
-def get_weekly_shipments(brand_id: int, db: Session = Depends(get_db)):
-    get_brand_or_404(db, brand_id)
+def get_weekly_shipments(brand_id: int = Depends(get_current_brand_id), db: Session = Depends(get_db)):
 
     today = today_midnight()
     start = today - timedelta(days=6)
@@ -146,13 +144,12 @@ def get_weekly_shipments(brand_id: int, db: Session = Depends(get_db)):
 
 @app.get("/shipments")
 def list_shipments(
-        brand_id: int,
+        brand_id: int = Depends(get_current_brand_id),
         status: OrderStatus | None = None,
         page: int = Query(1, ge=1),
         page_size: int = Query(20, ge=1, le=100),
         db: Session = Depends(get_db)
     ):
-    get_brand_or_404(db, brand_id)
 
     query = select(Shipment, Carrier.name).join(Carrier).where(Shipment.brand_id == brand_id)
     if status is not None:
@@ -175,8 +172,7 @@ def list_shipments(
 
 
 @app.post("/shipments", status_code=201)
-def create_shipment(body: ShipmentCreate, db: Session = Depends(get_db)):
-    get_brand_or_404(db, body.brand_id)
+def create_shipment(body: ShipmentCreate, brand_id: int = Depends(get_current_brand_id), db: Session = Depends(get_db)):
     carrier = db.get(Carrier, body.carrier_id)
     if carrier is None:
         raise HTTPException(status_code=404, detail="Transportista no encontrado")
@@ -190,7 +186,7 @@ def create_shipment(body: ShipmentCreate, db: Session = Depends(get_db)):
         weight_kg=Decimal(str(body.weight_kg)),
         created_at=now,
         promised_at=now + timedelta(days=DEFAULT_DELIVERY_DAYS),
-        brand_id=body.brand_id,
+        brand_id=brand_id,
         carrier_id=body.carrier_id,
     )
 
@@ -198,7 +194,7 @@ def create_shipment(body: ShipmentCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(shipment)
 
-    from_thread.run(FastAPICache.clear, f"kpis:brand_id={body.brand_id}:")
+    from_thread.run(FastAPICache.clear, f"kpis:brand_id={brand_id}:")
     from_thread.run(FastAPICache.clear, "stats")
 
     return serialize_shipment(shipment, carrier.name)

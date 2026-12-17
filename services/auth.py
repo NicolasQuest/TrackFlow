@@ -14,6 +14,10 @@ from models import User
 
 
 JWT_SECRET = os.environ["JWT_SECRET"]
+if len(JWT_SECRET) < 32:
+    raise RuntimeError("JWT_SECRET debe tener al menos 32 caracteres")
+if not JWT_SECRET:
+    raise RuntimeError("JWT_SECRET está vacío")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRES_MINUTES = int(os.environ["JWT_EXPIRE_MINUTES"])
 
@@ -46,7 +50,7 @@ def create_access_token(user:User) -> str:
 def unauthorized() -> HTTPException:
     return HTTPException(
         status_code= status.HTTP_401_UNAUTHORIZED,
-        detail= "No autorizado",
+        detail= "No autenticado",
         headers={"WWW-Authenticate":"Bearer"}
     )
 
@@ -75,3 +79,6 @@ def get_current_user(
     
     return user
 
+def get_current_brand_id(user: User = Depends(get_current_user)) -> int:
+    """Devuelve la marca del usuario autenticado (viene de la base de datos)."""
+    return user.brand_id
