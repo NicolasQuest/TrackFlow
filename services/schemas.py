@@ -1,5 +1,6 @@
 """Modelos de Pydantic: validan el cuerpo (JSON)"""
 
+from typing import Annotated
 from pydantic import BaseModel, Field
 
 
@@ -23,3 +24,13 @@ class StatsResponse(BaseModel):
     brands: int = Field(ge = 0)
     carriers: int = Field(ge = 0)
     countries: int = Field(ge = 0)
+
+class LoginRequest(BaseModel):
+    "Datos necesarios del login"
+    username: Annotated[str, Field(max_length=50)]
+    password: str
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str
+    expires_in: int

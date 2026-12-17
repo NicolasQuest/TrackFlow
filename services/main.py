@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi_cache import FastAPICache
 from fastapi_cache.backends.inmemory import InMemoryBackend
 from fastapi_cache.decorator import cache
+from auth import JWT_EXPIRES_MINUTES,  authenticate_user, create_access_token
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -23,7 +24,7 @@ from helpers import (
     today_midnight,
 )
 from models import Carrier, OrderStatus, Shipment, Service, Brand
-from schemas import ShipmentCreate, StatsResponse
+from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 
@@ -67,6 +68,18 @@ async def timing_middleware(request: Request, call_next):
 @app.get("/health")
 async def health_check():
     return {"status": "ok"}
+
+@app.post("/auth/login", response_model=TokenResponse)
+def login(body: LoginRequest, db: Session = Depends(get_db)):
+    user = authenticate_user(db, body.username, body.password)
+    if user is None:
+        raise HTTPException(status_code=401, detail="credenciales inválidas")
+
+    return {
+        "access_token": create_access_token(user),
+        "token_type": "bearer",
+        "expires_in": JWT_EXPIRES_MINUTES * 60   
+    }
 
 
 @app.get("/kpis")

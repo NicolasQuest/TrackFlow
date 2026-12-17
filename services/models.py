@@ -34,6 +34,7 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(50), unique=True)
     email: Mapped[str] = mapped_column(String(100), unique=True)
     hashed_password: Mapped[str] = mapped_column(String(255))
+    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id"), index=True)
 
 class Shipment(Base):
     __tablename__ = "shipments"

@@ -5,3 +5,5 @@ psycopg[binary]
 faker
 fastapi-cache2
 jinja2
+pyjwt
+pwdlib[argon2]

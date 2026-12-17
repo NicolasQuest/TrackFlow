@@ -12,20 +12,29 @@ Uso (desde el contenedor del backend):
 El script es reproducible: usa una semilla fija, así que cada ejecución con el
 mismo número de envíos genera exactamente los mismos datos (salvo las fechas,
 que se calculan respecto a "ahora"). Es además re-ejecutable: vacía antes los
-envíos, marcas, transportistas y servicios (TRUNCATE ... RESTART IDENTITY CASCADE), de modo
-que los id empiezan siempre en 1. La tabla `users` no se toca.
+envíos, marcas, transportistas, servicios y usuarios (TRUNCATE ... RESTART IDENTITY CASCADE),
+de modo que los id empiezan siempre en 1.
+
+Crea un usuario por marca (`username` = nombre de la marca en minúsculas y sin
+acentos, p. ej. `nordika`, `harbor-pine`; email `admin@<username>.example`). Todos
+comparten la contraseña de la variable de entorno `SEED_USER_PASSWORD` (obligatoria,
+se define en `.env`; el script falla si falta). Solo para desarrollo local.
 """
 
+import os
 import random
+import re
 import sys
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from faker import Faker
+from pwdlib import PasswordHash
 from sqlalchemy import insert, text
 
 from db import Base, SessionLocal, engine
-from models import Brand, Carrier, OrderStatus, Service, Shipment
+from models import Brand, Carrier, OrderStatus, Service, Shipment, User
 
 SEED = 42
 BATCH_SIZE = 5000
@@ -62,6 +71,36 @@ SERVICES = [
 
 WAREHOUSES = {"US": "Los Ángeles, EE. UU.", "ES": "Zaragoza, España"}
 COUNTRY_LABEL = {"US": "EE. UU.", "ES": "España"}
+
+
+def slugify(name: str) -> str:
+    """Convierte un nombre de marca en un identificador simple.
+
+    Quita acentos y símbolos y sustituye los espacios por guiones:
+    ``"Nórdika"`` -> ``"nordika"``, ``"Harbor & Pine"`` -> ``"harbor-pine"``.
+    """
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
+
+
+def build_users(brands: list[Brand]) -> list[User]:
+    """Crea un usuario administrador por marca, con la contraseña ya hasheada (argon2).
+
+    Debe llamarse después de `db.flush()` para que cada marca tenga su `id`.
+    """
+    password = os.environ.get("SEED_USER_PASSWORD")
+    if not password:
+        raise SystemExit("Falta SEED_USER_PASSWORD en el entorno (defínela en .env).")
+    hashed = PasswordHash.recommended().hash(password)
+    return [
+        User(
+            username=slugify(brand.name),
+            email=f"admin@{slugify(brand.name)}.example",
+            hashed_password=hashed,
+            brand_id=brand.id,
+        )
+        for brand in brands
+    ]
 
 
 def pick_created_at(rng: random.Random, now: datetime) -> datetime:
@@ -140,7 +179,7 @@ def build_shipment(
 
 
 def seed(total_shipments: int) -> None:
-    """Vacía y vuelve a poblar transportistas, marcas, servicios y `total_shipments` envíos."""
+    """Vacía y vuelve a poblar transportistas, marcas, usuarios, servicios y `total_shipments` envíos."""
     rng = random.Random(SEED)
     Faker.seed(SEED)
     cities = {"US": Faker("en_US"), "ES": Faker("es_ES")}
@@ -152,7 +191,7 @@ def seed(total_shipments: int) -> None:
         # TRUNCATE vacía las tablas de golpe y es mucho más rápido que DELETE.
         # RESTART IDENTITY reinicia los id (las marcas vuelven a ser 1..6) y
         # CASCADE vacía también cualquier tabla que dependa de estas por clave foránea.
-        db.execute(text("TRUNCATE TABLE shipments, brands, carriers, services RESTART IDENTITY CASCADE"))
+        db.execute(text("TRUNCATE TABLE shipments, users, brands, carriers, services RESTART IDENTITY CASCADE"))
 
         carriers = [Carrier(name=name, country=country) for name, country in CARRIERS]
         brands = [Brand(name=name, country=country) for name, country in BRANDS]
@@ -162,6 +201,8 @@ def seed(total_shipments: int) -> None:
         ]
         db.add_all(carriers + brands + services)
         db.flush()  # asigna los id sin cerrar la transacción
+
+        db.add_all(build_users(brands))
 
         carriers_by_country: dict[str, list[Carrier]] = {"US": [], "ES": []}
         for carrier in carriers:
@@ -180,7 +221,8 @@ def seed(total_shipments: int) -> None:
 
     print(
         f"Listo: {len(CARRIERS)} transportistas, {len(BRANDS)} marcas, "
-        f"{len(SERVICES)} servicios, {total_shipments} envíos."
+        f"{len(SERVICES)} servicios, {len(BRANDS)} usuarios (uno por marca), "
+        f"{total_shipments} envíos."
     )
 
 
