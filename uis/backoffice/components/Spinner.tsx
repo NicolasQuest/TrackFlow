@@ -7,8 +7,8 @@ type SpinnerProps = {
 /**
  * Indicador de carga circular.
  *
- * Es un componente de presentación: se muestra mientras una petición está en
- * curso (`isLoading` de `useApi`). El texto es solo para lectores de pantalla.
+ * Es un componente de presentación: se muestra mientras llegan los datos (como
+ * `fallback` de `Suspense`). El texto es solo para lectores de pantalla.
  */
 export default function Spinner({ label = "Cargando" }: SpinnerProps) {
   return (

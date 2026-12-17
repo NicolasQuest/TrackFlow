@@ -16,8 +16,6 @@ from models import User
 JWT_SECRET = os.environ["JWT_SECRET"]
 if len(JWT_SECRET) < 32:
     raise RuntimeError("JWT_SECRET debe tener al menos 32 caracteres")
-if not JWT_SECRET:
-    raise RuntimeError("JWT_SECRET está vacío")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRES_MINUTES = int(os.environ["JWT_EXPIRE_MINUTES"])
 

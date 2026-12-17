@@ -19,7 +19,6 @@ from sqlalchemy.orm import Session
 from db import Base, engine, get_db
 from helpers import (
     DEFAULT_DELIVERY_DAYS,
-    get_brand_or_404,
     serialize_shipment,
     today_midnight,
 )

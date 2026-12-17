@@ -1,12 +1,7 @@
+import { unstable_rethrow } from "next/navigation";
 import KpiCard from "@/components/KpiCard";
 import { fetchKpis } from "@/lib/api";
 import type { Kpi, KpisResponse } from "@/lib/models";
-
-/** Propiedades de la sección de indicadores. */
-type KpiSectionProps = {
-  /** Marca cuyos indicadores se muestran. */
-  brandId: number;
-};
 
 /**
  * Traduce la respuesta de la API a las tarjetas que muestra el panel.
@@ -29,11 +24,12 @@ function toKpis(data: KpisResponse): Kpi[] {
  * llegan, la página muestra el `fallback` del `Suspense` que la envuelve. Si la
  * petición falla, muestra un aviso en lugar de romper la página.
  */
-export default async function KpiSection({ brandId }: KpiSectionProps) {
+export default async function KpiSection() {
   let data: KpisResponse;
   try {
-    data = await fetchKpis(brandId);
-  } catch {
+    data = await fetchKpis();
+  } catch (e) {
+    unstable_rethrow(e);
     return (
       <section aria-label="Indicadores clave" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <p role="alert" className="col-span-full text-sm text-ink/70">

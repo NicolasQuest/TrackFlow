@@ -22,7 +22,6 @@ El repositorio ya no es solo plantilla. El backend FastAPI (`services/`) con Pos
 2. Cachear en FastAPI (TTL en memoria, clave acotada por marca, invalidación en `POST /shipments`, `Cache-Control` en `/services`), volver a medir y documentar un endpoint que se decida no cachear.
 3. Frontend: Lazy Loading con `next/dynamic` en al menos dos componentes y un `useMemo` sobre un cálculo no trivial (por ejemplo, filtrar u ordenar la tabla de envíos, que hoy solo muestra la página 1).
 4. Redactar `CACHING_REPORT.md` con decisiones, mediciones antes y después e intercambios frescura/rendimiento.
-5. Pendientes menores: selector de marca (hoy `brandId` fijo en 1) y ordenar los imports de `services/main.py`.
 
 ## Evidencia consultada
 

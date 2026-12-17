@@ -1,20 +1,37 @@
+import { redirect } from "next/navigation";
 import type { KpisResponse, WeeklyPoint, ShipmentsResponse } from "./models";
+import { SESSION_COOKIE } from "./session";
+import { cookies } from "next/headers";
 
 /**
- * Hace un `GET` a la API y devuelve el JSON tipado.
+ * Hace un `GET` autenticado a la API y devuelve el JSON tipado.
  *
- * Centraliza lo que se repetiría en cada endpoint: la URL base, la
- * comprobación del estado y la conversión a JSON.
+ * Centraliza lo que se repetiría en cada endpoint: la URL base, el token de
+ * sesión, la comprobación del estado y la conversión a JSON. Solo se puede
+ * llamar desde el servidor (Server Components), porque lee la cookie de sesión
+ * (`httpOnly`) y usa la URL privada de la API.
+ *
+ * La marca no se envía: la API la saca del token. Si no hay cookie o la API
+ * responde 401 (token caducado o inválido), redirige a `/login`.
  *
  * No se cachea en Next (`no-store`): son datos de una marca y la caché la hace
  * FastAPI, con invalidación al crear un envío.
  *
- * @param path Ruta de la API, con su query string (por ejemplo, `/kpis?brand_id=1`).
+ * @param path Ruta de la API, con su query string (por ejemplo, `/shipments?page=1`).
  * @returns El cuerpo de la respuesta, ya convertido a `T`.
- * @throws Error si la API responde con un estado distinto de 2xx.
+ * @throws Error si la API responde con un estado distinto de 2xx y de 401.
  */
 async function apiGet<T>(path: string): Promise<T> {
-    const res = await fetch(`${process.env.API_URL}${path}`, { cache: "no-store" });
+    const token = (await cookies()).get(SESSION_COOKIE)?.value;
+    if (!token) redirect("/login")
+
+    const res = await fetch(`${process.env.API_URL}${path}`, { 
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store" 
+    });
+    if (res.status === 401) {
+        redirect("/login")
+    }
     if (!res.ok) {
         throw new Error(`Error ${res.status} al pedir ${path}`);
     }
@@ -22,32 +39,29 @@ async function apiGet<T>(path: string): Promise<T> {
 }
 
 /**
- * Pide a la API los indicadores clave de una marca (`GET /kpis`).
+ * Pide a la API los indicadores clave de la marca del usuario (`GET /kpis`).
  *
- * @param brandId Identificador de la marca.
  * @returns Los KPIs tal como los devuelve la API (nombres en snake_case).
  */
-export const fetchKpis = (brandId: number) =>
-    apiGet<KpisResponse>(`/kpis?brand_id=${brandId}`);
+export const fetchKpis = () =>
+    apiGet<KpisResponse>(`/kpis`);
 
 /**
- * Pide a la API los envíos por día de la última semana de una marca
+ * Pide a la API los envíos por día de la última semana de la marca del usuario
  * (`GET /shipments/weekly`).
  *
- * @param brandId Identificador de la marca.
  * @returns Siete puntos, del más antiguo al más reciente, con cero si no hubo envíos.
  */
-export const fetchWeekly = (brandId: number) =>
-  apiGet<WeeklyPoint[]>(`/shipments/weekly?brand_id=${brandId}`);
+export const fetchWeekly = () =>
+  apiGet<WeeklyPoint[]>(`/shipments/weekly`);
 
 
 /**
- * Pide a la API una página de envíos de una marca (`GET /shipments`).
+ * Pide a la API una página de envíos de la marca del usuario (`GET /shipments`).
  *
- * @param brandId Identificador de la marca.
  * @param page Número de página, desde 1.
  * @param pageSize Envíos por página.
  * @returns La página de envíos y el total de envíos de la marca.
  */
-export const fetchShipments = (brandId: number, page: number, pageSize: number)  =>
-    apiGet<ShipmentsResponse>(`/shipments?brand_id=${brandId}&page=${page}&page_size=${pageSize}`)
+export const fetchShipments = (page: number, pageSize: number)  =>
+    apiGet<ShipmentsResponse>(`/shipments?page=${page}&page_size=${pageSize}`)

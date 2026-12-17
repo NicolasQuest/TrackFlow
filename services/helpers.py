@@ -10,7 +10,6 @@ from models import Brand, Shipment
 # Plazo de entrega prometido por defecto al crear un envío.
 DEFAULT_DELIVERY_DAYS = 5
 
-
 def get_brand_or_404(db: Session, brand_id: int) -> Brand:
     """Devuelve la marca con ese id o lanza un 404 si no existe."""
     brand = db.get(Brand, brand_id)
