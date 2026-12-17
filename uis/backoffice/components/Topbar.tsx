@@ -19,7 +19,7 @@ export default function Topbar() {
 
       <div className="flex items-center gap-3">
         <form action={logout}>
-          <button type="submit" className="text-sm text-ink/70">
+          <button type="submit" className="cursor-pointer text-sm text-ink/70">
             Salir
           </button>
         </form>
