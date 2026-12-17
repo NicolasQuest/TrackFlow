@@ -46,6 +46,7 @@ export default function LoginForm() {
                 id="password"
                 name="password"
                 type="password"
+                maxLength={128}
                 autoComplete="current-password"
                 required
                 className="rounded border border-ink/20 bg-paper px-4 py-3 text-base text-ink"

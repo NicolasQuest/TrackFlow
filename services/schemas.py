@@ -26,7 +26,7 @@ class StatsResponse(BaseModel):
 class LoginRequest(BaseModel):
     "Datos necesarios del login"
     username: Annotated[str, Field(max_length=50)]
-    password: str
+    password:  Annotated[str, Field(max_length=128)]
 
 class TokenResponse(BaseModel):
     access_token: str
