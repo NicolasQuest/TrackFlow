@@ -27,7 +27,7 @@ const OFFICES = [
  */
 export default function Contact() {
   return (
-    <section id="contacto" className="bg-paper text-ink">
+    <section id="contact" className="bg-paper text-ink">
       <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-24">
         <h2 className="font-serif text-3xl md:text-4xl">Hablemos</h2>
         <p className="mt-4 max-w-2xl text-ink/80">

@@ -63,7 +63,7 @@ async function StatsContent() {
  */
 export default function Stats() {
   return (
-    <section id="cifras" className="bg-background text-foreground">
+    <section id="stats" className="bg-background text-foreground">
       <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-24">
         <h2 className="font-serif text-3xl md:text-4xl">TrackFlow en cifras</h2>
         <Suspense

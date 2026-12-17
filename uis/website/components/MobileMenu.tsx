@@ -6,7 +6,7 @@ import { useDisclosure } from "../hooks/useDisclosure";
 import HamburgerButton from "./HamburgerButton";
 
 /** Id del panel desplegable, enlazado con `aria-controls` del botón. */
-const MENU_ID = "menu-movil";
+const MENU_ID = "mobile-menu";
 
 /** Propiedades del menú móvil. */
 type MobileMenuProps = {
@@ -45,7 +45,7 @@ export default function MobileMenu({ links }: MobileMenuProps) {
             </Link>
           ))}
           <Link
-            href="#contacto"
+            href="#contact"
             onClick={close}
             className="mt-3 rounded-full bg-accent px-6 py-3 text-center font-medium text-accent-foreground"
           >

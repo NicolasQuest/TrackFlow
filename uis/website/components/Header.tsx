@@ -31,7 +31,7 @@ export default function Header() {
         </nav>
 
         <Link
-          href="#contacto"
+          href="#contact"
           className="hidden rounded-full bg-accent px-6 py-3 text-sm font-medium text-accent-foreground hover:opacity-90 md:inline-block"
         >
           Solicitar demo

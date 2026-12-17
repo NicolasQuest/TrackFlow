@@ -31,7 +31,7 @@ export default function Hero() {
           </p>
 
           <Link
-            href="#contacto"
+            href="#contact"
             className="mt-6 inline-block md:mt-8 rounded-full bg-accent px-8 py-3 font-medium text-accent-foreground hover:opacity-90"
           >
             Solicitar demo

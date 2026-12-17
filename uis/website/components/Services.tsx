@@ -45,7 +45,7 @@ async function ServiceCards() {
  */
 export default function Services() {
   return (
-    <section id="servicios" className="bg-paper text-ink">
+    <section id="services" className="bg-paper text-ink">
       <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-24">
         <h2 className="font-serif text-3xl md:text-4xl">
           Qué hacemos por tu marca
