@@ -29,6 +29,29 @@ class LoginRequest(BaseModel):
     password:  Annotated[str, Field(max_length=128)]
 
 class TokenResponse(BaseModel):
+    """Respuesta de `POST /auth/login`: el JWT y cuánto tiempo es válido.
+
+    Attributes:
+        access_token: JWT firmado; se envía como `Authorization: Bearer <token>`.
+        token_type: Tipo de token; siempre `"bearer"`.
+        expires_in: Segundos de validez desde que se emite.
+    """
     access_token: str
     token_type: str
     expires_in: int
+
+class InventoryItem(BaseModel):
+    """Stock de un SKU en un almacén (una fila de `GET /inventory`)."""
+    sku: str
+    name: str
+    category: str
+    warehouse: str # código (los_angeles, zaragoza)
+    warehouse_name: str     # nombre para mostrar
+    quantity: int
+    min_stock: int
+
+class WarehouseItem(BaseModel):
+    """Un almacén (una fila de `GET /warehouses`)."""
+    code: str
+    name: str
+    country: str

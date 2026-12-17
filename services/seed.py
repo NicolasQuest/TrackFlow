@@ -2,12 +2,14 @@
 
 Rellena `carriers`, `brands` y `shipments` con datos ficticios pero coherentes
 (volumen de envíos, estados, fechas, países) para poder medir latencias y
-probar la caché con una base de datos que no esté vacía.
+probar la caché con una base de datos que no esté vacía. También crea los
+2 almacenes y el inventario (9 productos de 3 marcas, con su stock por almacén).
 
 Uso (desde el contenedor del backend):
 
     docker compose exec services python seed.py            # 500 envíos
     docker compose exec services python seed.py 50000      # 50 000 envíos
+    docker compose exec services python seed.py inventory  # solo almacenes e inventario
 
 El script es reproducible: usa una semilla fija, así que cada ejecución con el
 mismo número de envíos genera exactamente los mismos datos (salvo las fechas,
@@ -31,10 +33,10 @@ from decimal import Decimal
 
 from faker import Faker
 from pwdlib import PasswordHash
-from sqlalchemy import insert, text
+from sqlalchemy import insert, select, text
 
 from db import Base, SessionLocal, engine
-from models import Brand, Carrier, OrderStatus, Service, Shipment, User
+from models import Brand, Carrier, OrderStatus, Product, Service, Shipment, StockLevel, User, Warehouse
 
 SEED = 42
 BATCH_SIZE = 5000
@@ -69,6 +71,38 @@ SERVICES = [
     ("Devoluciones", "Gestionamos lo que ocurre cuando un producto vuelve: aprobación, recogida y reacondicionado."),
 ]
 
+# Almacenes del inventario: (código, nombre, país).
+INVENTORY_WAREHOUSES = [
+    ("los_angeles", "Los Ángeles", "US"),
+    ("zaragoza", "Zaragoza", "ES"),
+]
+
+# Inventario de ejemplo: 9 productos de 3 marcas (3 por marca, mezclando
+# categorías). Cada uno lleva su stock por almacén como (cantidad, mínimo).
+# Hay 5 filas por debajo del mínimo (una a cero) para que la tabla muestre
+# estados distintos. Las marcas se buscan por nombre (los id no se fijan aquí).
+# (marca, sku, nombre, categoría, {código de almacén: (cantidad, mínimo)})
+INVENTORY = [
+    ("Nórdika", "NOR-TSHIRT-M", "Camiseta de algodón talla M", "moda",
+     {"zaragoza": (140, 30), "los_angeles": (12, 30)}),
+    ("Nórdika", "NOR-JACKET-L", "Chaqueta ligera talla L", "moda",
+     {"zaragoza": (60, 15), "los_angeles": (22, 10)}),
+    ("Nórdika", "NOR-SERUM-30", "Sérum facial 30 ml", "cosmética",
+     {"zaragoza": (85, 25), "los_angeles": (0, 25)}),
+    ("Harbor & Pine", "HP-EARBUD-01", "Auriculares bluetooth", "electrónica",
+     {"los_angeles": (210, 40), "zaragoza": (18, 40)}),
+    ("Harbor & Pine", "HP-CHARGER-65", "Cargador USB-C 65 W", "electrónica",
+     {"los_angeles": (95, 30), "zaragoza": (45, 20)}),
+    ("Harbor & Pine", "HP-HOODIE-L", "Sudadera con capucha talla L", "moda",
+     {"los_angeles": (70, 25), "zaragoza": (30, 25)}),
+    ("Brightside Goods", "BG-LIPBALM-4", "Bálsamo labial (pack de 4)", "cosmética",
+     {"los_angeles": (320, 60), "zaragoza": (75, 30)}),
+    ("Brightside Goods", "BG-SUNCREAM-50", "Crema solar SPF 50", "cosmética",
+     {"los_angeles": (120, 40), "zaragoza": (38, 40)}),
+    ("Brightside Goods", "BG-SPEAKER-MINI", "Altavoz bluetooth mini", "electrónica",
+     {"los_angeles": (55, 20), "zaragoza": (9, 15)}),
+]
+
 WAREHOUSES = {"US": "Los Ángeles, EE. UU.", "ES": "Zaragoza, España"}
 COUNTRY_LABEL = {"US": "EE. UU.", "ES": "España"}
 
@@ -101,6 +135,70 @@ def build_users(brands: list[Brand]) -> list[User]:
         )
         for brand in brands
     ]
+
+
+def populate_inventory(db, brands: list[Brand]) -> tuple[int, int, int]:
+    """Crea los almacenes, los productos y el stock de `INVENTORY`.
+
+    Las tablas deben estar vacías. Debe llamarse con las marcas ya insertadas
+    (con `id`), porque cada producto se asocia a su marca por nombre.
+
+    Args:
+        db: Sesión abierta de SQLAlchemy; no hace `commit`.
+        brands: Marcas existentes, con su `id` asignado.
+
+    Returns:
+        Tupla con el número de almacenes, productos y filas de stock creados.
+    """
+    brand_ids = {brand.name: brand.id for brand in brands}
+
+    warehouses = {
+        code: Warehouse(code=code, name=name, country=country)
+        for code, name, country in INVENTORY_WAREHOUSES
+    }
+    db.add_all(warehouses.values())
+
+    products: list[tuple[Product, dict]] = []
+    for brand_name, sku, name, category, stock in INVENTORY:
+        products.append(
+            (Product(sku=sku, name=name, category=category, brand_id=brand_ids[brand_name]), stock)
+        )
+    db.add_all(product for product, _ in products)
+    db.flush()  # asigna los id de almacenes y productos
+
+    levels = [
+        StockLevel(
+            product_id=product.id,
+            warehouse_id=warehouses[code].id,
+            quantity=quantity,
+            min_stock=min_stock,
+        )
+        for product, stock in products
+        for code, (quantity, min_stock) in stock.items()
+    ]
+    db.add_all(levels)
+    return len(warehouses), len(products), len(levels)
+
+
+def seed_inventory() -> None:
+    """Vacía y vuelve a poblar solo el inventario (almacenes, productos y stock).
+
+    No toca marcas, usuarios ni envíos: sirve para añadir o reiniciar el
+    inventario sin repetir el seed completo. Requiere que las marcas ya existan
+    (ejecuta antes el seed completo si la base de datos está vacía).
+    """
+    Base.metadata.create_all(bind=engine)
+
+    with SessionLocal() as db:
+        brands = list(db.scalars(select(Brand)))
+        if not brands:
+            raise SystemExit("No hay marcas: ejecuta primero `python seed.py`.")
+
+        db.execute(text("TRUNCATE TABLE stock_levels, products, warehouses RESTART IDENTITY CASCADE"))
+        warehouses, products, levels = populate_inventory(db, brands)
+        db.commit()
+
+    print(f"Listo: {warehouses} almacenes, {products} productos y {levels} filas de stock.")
 
 
 def pick_created_at(rng: random.Random, now: datetime) -> datetime:
@@ -191,7 +289,7 @@ def seed(total_shipments: int) -> None:
         # TRUNCATE vacía las tablas de golpe y es mucho más rápido que DELETE.
         # RESTART IDENTITY reinicia los id (las marcas vuelven a ser 1..6) y
         # CASCADE vacía también cualquier tabla que dependa de estas por clave foránea.
-        db.execute(text("TRUNCATE TABLE shipments, users, brands, carriers, services RESTART IDENTITY CASCADE"))
+        db.execute(text("TRUNCATE TABLE stock_levels, products, warehouses, shipments, users, brands, carriers, services RESTART IDENTITY CASCADE"))
 
         carriers = [Carrier(name=name, country=country) for name, country in CARRIERS]
         brands = [Brand(name=name, country=country) for name, country in BRANDS]
@@ -203,6 +301,7 @@ def seed(total_shipments: int) -> None:
         db.flush()  # asigna los id sin cerrar la transacción
 
         db.add_all(build_users(brands))
+        inventory_counts = populate_inventory(db, brands)
 
         carriers_by_country: dict[str, list[Carrier]] = {"US": [], "ES": []}
         for carrier in carriers:
@@ -222,9 +321,13 @@ def seed(total_shipments: int) -> None:
     print(
         f"Listo: {len(CARRIERS)} transportistas, {len(BRANDS)} marcas, "
         f"{len(SERVICES)} servicios, {len(BRANDS)} usuarios (uno por marca), "
-        f"{total_shipments} envíos."
+        f"{total_shipments} envíos, {inventory_counts[0]} almacenes, "
+        f"{inventory_counts[1]} productos y {inventory_counts[2]} filas de stock."
     )
 
 
 if __name__ == "__main__":
-    seed(int(sys.argv[1]) if len(sys.argv) > 1 else 500)
+    if len(sys.argv) > 1 and sys.argv[1] == "inventory":
+        seed_inventory()
+    else:
+        seed(int(sys.argv[1]) if len(sys.argv) > 1 else 500)

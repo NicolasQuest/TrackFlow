@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi_cache import FastAPICache
 from fastapi_cache.backends.inmemory import InMemoryBackend
 from fastapi_cache.decorator import cache
-from auth import JWT_EXPIRES_MINUTES,  authenticate_user, create_access_token, get_current_brand_id
+from auth import JWT_EXPIRES_MINUTES,  authenticate_user, create_access_token, get_current_brand_id, get_current_user
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -22,8 +22,8 @@ from helpers import (
     serialize_shipment,
     today_midnight,
 )
-from models import Carrier, OrderStatus, Shipment, Service, Brand
-from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse
+from models import Carrier, OrderStatus, Shipment, Service, Brand, StockLevel, Product, Warehouse
+from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse, InventoryItem, WarehouseItem
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 
@@ -232,3 +232,40 @@ def get_stats(db: Session = Depends(get_db)):
         "carriers": carriers,
         "countries": countries,
     }
+
+@app.get("/inventory", response_model = list[InventoryItem])
+def list_inventory(
+    brand_id: int = Depends(get_current_brand_id),
+    db: Session = Depends(get_db)
+):
+    """Devuelve el stock de la marca del usuario, una fila por SKU y almacén.
+
+    La marca sale del token (nunca de un parámetro). No se cachea: el stock
+    cambia con cada orden y la consulta es barata.
+    """
+    return db.execute(
+        select(
+            Product.sku,
+            Product.name,
+            Product.category,
+            Warehouse.code.label("warehouse"),
+            Warehouse.name.label("warehouse_name"),
+            StockLevel.quantity,
+            StockLevel.min_stock,
+        )
+        .select_from(StockLevel)
+        .join(Product, StockLevel.product_id == Product.id)
+        .join(Warehouse, StockLevel.warehouse_id == Warehouse.id)
+        .where(Product.brand_id == brand_id)
+        .order_by(Product.sku, Warehouse.code)
+    ).all()
+
+@app.get("/warehouses", response_model=list[WarehouseItem], dependencies=[Depends(get_current_user)])
+@cache(expire=3600, namespace="warehouses", key_builder=key_without_db)
+def list_warehouses(db: Session = Depends(get_db)):
+    """Devuelve los almacenes de TrackFlow (iguales para todas las marcas).
+
+    Exige sesión, pero el usuario no entra en la clave de caché: la respuesta
+    es la misma para todos y se guarda 1 hora.
+    """
+    return db.scalars(select(Warehouse).order_by(Warehouse.code)).all()
