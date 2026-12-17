@@ -63,8 +63,6 @@ export type WeeklyPoint = {
 export type NavItem = {
   href: string;
   label: string;
-  /** Indica si es la página actual. */
-  current: boolean;
 };
 /** Formato de respuesta del KPI */
 export type KpisResponse = {

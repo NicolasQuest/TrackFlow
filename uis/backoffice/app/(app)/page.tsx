@@ -1,14 +1,13 @@
 import { Suspense } from "react";
 import Card from "@/components/Card";
 import KpiSection from "@/components/KpiSection";
-import ShipmentsData from "@/components/ShipmentsData";
 import Spinner from "@/components/Spinner";
 import WeeklySection from "@/components/WeeklySection";
 
 /**
- * Página principal del backoffice: indicadores, gráfico semanal y últimos
- * envíos, todos con datos reales de la API
- * y de la marca del usuario que inició sesión (sale del token).
+ * Página principal del backoffice: indicadores y gráfico semanal, con datos
+ * reales de la API y de la marca del usuario que inició sesión (sale del
+ * token). Los envíos recientes tienen su propia página (`/envios`).
  *
  * Cada sección pide sus datos en el servidor y va envuelta en su propio
  * `Suspense`: la página se muestra al instante con un indicador de carga en
@@ -39,17 +38,6 @@ export default function Dashboard() {
         }
       >
         <WeeklySection />
-      </Suspense>
-
-      <Suspense
-        fallback={
-          <Card id="envios">
-            <h2 className="font-serif text-2xl text-ink">Envíos recientes</h2>
-            <Spinner label="Cargando envíos" />
-          </Card>
-        }
-      >
-        <ShipmentsData />
       </Suspense>
     </main>
   );

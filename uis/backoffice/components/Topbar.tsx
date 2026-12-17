@@ -1,5 +1,6 @@
 import Logo from "@/components/Logo";
 import { LazyMobileNav } from "@/components/lazy";
+import PageTitle from "@/components/PageTitle";
 import { logout } from "@/app/actions/auth";
 
 /**
@@ -14,7 +15,7 @@ export default function Topbar() {
       <div className="flex items-center gap-3">
         <LazyMobileNav />
         <Logo size="sm" showText={false} className="md:hidden" />
-        <h1 className="font-serif text-2xl text-ink">Resumen</h1>
+        <PageTitle />
       </div>
 
       <div className="flex items-center gap-3">

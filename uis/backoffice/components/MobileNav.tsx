@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { NAV_ITEMS } from "@/lib/navigation";
+import { usePathname } from "next/navigation";
+import { NAV_ITEMS, isCurrentPath } from "@/lib/navigation";
 import { useDisclosure } from "../hooks/useDisclosure";
 import HamburgerButton from "./HamburgerButton";
 
@@ -18,6 +19,7 @@ const MENU_ID = "menu-movil";
  */
 export default function MobileNav() {
   const { isOpen, close, toggle } = useDisclosure();
+  const pathname = usePathname();
 
   return (
     <div className="md:hidden">
@@ -34,19 +36,22 @@ export default function MobileNav() {
           aria-label="Principal"
           className="absolute inset-x-0 top-full z-10 flex flex-col gap-1 bg-background px-3 py-3 text-foreground"
         >
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              onClick={close}
-              aria-current={item.current ? "page" : undefined}
-              className={`rounded-lg px-3 py-3 ${
-                item.current ? "bg-surface text-accent" : "text-foreground/80"
-              }`}
-            >
-              {item.label}
-            </Link>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const current = isCurrentPath(pathname, item.href);
+            return (
+              <Link
+                key={item.label}
+                href={item.href}
+                onClick={close}
+                aria-current={current ? "page" : undefined}
+                className={`rounded-lg px-3 py-3 ${
+                  current ? "bg-surface text-accent" : "text-foreground/80"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
       )}
     </div>
