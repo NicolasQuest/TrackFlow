@@ -54,7 +54,7 @@ export default function LoginForm() {
             <button
             type="submit"
             disabled={pending}
-            className="mt-2 rounded bg-accent px-4 py-3 text-base font-medium text-accent-foreground disabled:opacity-50"
+            className="mt-2 cursor-pointer rounded bg-accent px-4 py-3 text-base font-medium text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
             {pending ? "Entrando…" : "Entrar"}
             </button>

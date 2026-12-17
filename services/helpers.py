@@ -2,21 +2,10 @@
 
 from datetime import datetime
 
-from fastapi import HTTPException
-from sqlalchemy.orm import Session
-
-from models import Brand, Shipment
+from models import Shipment
 
 # Plazo de entrega prometido por defecto al crear un envío.
 DEFAULT_DELIVERY_DAYS = 5
-
-def get_brand_or_404(db: Session, brand_id: int) -> Brand:
-    """Devuelve la marca con ese id o lanza un 404 si no existe."""
-    brand = db.get(Brand, brand_id)
-    if brand is None:
-        raise HTTPException(status_code=404, detail="Marca no encontrada")
-    return brand
-
 
 def today_midnight() -> datetime:
     """Devuelve la medianoche (00:00) de hoy."""
