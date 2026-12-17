@@ -61,7 +61,7 @@ export default function ShipmentsSection({ data }: ShipmentsSectionProps) {
   }, [rows, query, carrier, sortKey]);
 
   return (
-    <Card id="envios">
+    <Card id="shipments">
       <h2 className="font-serif text-2xl text-ink">Envíos recientes</h2>
 
       {data === null ? (

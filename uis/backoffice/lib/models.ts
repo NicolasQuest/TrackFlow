@@ -74,3 +74,24 @@ export type KpisResponse = {
 
 /** Criterio de ordenación de la tabla de envíos. */
 export type ShipmentSortKey = "recent" | "weight" | "destination";
+
+/** Stock de un SKU en un almacén (una fila de `GET /inventory`). */
+export type InventoryItem = {
+  sku: string;
+  name: string;
+  category: string;
+  /** Código del almacén (por ejemplo `zaragoza`). */
+  warehouse: string;
+  /** Nombre del almacén para mostrar. */
+  warehouse_name: string;
+  quantity: number;
+  /** Stock mínimo: por debajo de este valor hay que reponer. */
+  min_stock: number;
+};
+
+/** Un almacén de TrackFlow (una fila de `GET /warehouses`). */
+export type WarehouseItem = {
+  code: string;
+  name: string;
+  country: string;
+};

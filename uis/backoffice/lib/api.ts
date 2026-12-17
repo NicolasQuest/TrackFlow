@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import type { KpisResponse, WeeklyPoint, ShipmentsResponse } from "./models";
+import type { KpisResponse, WeeklyPoint, ShipmentsResponse, InventoryItem, WarehouseItem} from "./models";
 import { SESSION_COOKIE } from "./session";
 import { cookies } from "next/headers";
 
@@ -65,3 +65,22 @@ export const fetchWeekly = () =>
  */
 export const fetchShipments = (page: number, pageSize: number)  =>
     apiGet<ShipmentsResponse>(`/shipments?page=${page}&page_size=${pageSize}`)
+
+/**
+ * Pide a la API el stock de la marca del usuario (`GET /inventory`).
+ *
+ * No se cachea: el stock cambia con cada orden.
+ *
+ * @returns Una fila por SKU y almacén, ordenadas por SKU y luego por almacén.
+ */
+export const fetchInventory = () => 
+    apiGet<InventoryItem[]>("/inventory")
+
+/**
+ * Pide a la API los almacenes de TrackFlow (`GET /warehouses`), iguales para
+ * todas las marcas.
+ *
+ * @returns Los almacenes con su código, nombre y país.
+ */
+export const fetchWarehouses = () => 
+    apiGet<WarehouseItem[]>("/warehouses")

@@ -17,7 +17,7 @@ export default function ShipmentsPage() {
     <main className="flex flex-col gap-6 p-6">
       <Suspense
         fallback={
-          <Card id="envios">
+          <Card id="shipments">
             <h2 className="font-serif text-2xl text-ink">Envíos recientes</h2>
             <Spinner label="Cargando envíos" />
           </Card>

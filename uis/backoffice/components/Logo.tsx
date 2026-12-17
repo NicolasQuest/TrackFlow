@@ -33,7 +33,7 @@ export default function Logo({
   return (
     <span className={`flex items-center gap-3 ${className}`}>
       <Image
-        src="/images/logo-icono.webp"
+        src="/images/logo-icon.webp"
         alt=""
         width={117}
         height={88}

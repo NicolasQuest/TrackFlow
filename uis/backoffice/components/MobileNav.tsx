@@ -7,7 +7,7 @@ import { useDisclosure } from "../hooks/useDisclosure";
 import HamburgerButton from "./HamburgerButton";
 
 /** Id del panel desplegable, enlazado con `aria-controls` del botón. */
-const MENU_ID = "menu-movil";
+const MENU_ID = "mobile-menu";
 
 /**
  * Menú desplegable del panel para pantallas pequeñas (se oculta desde `md`,

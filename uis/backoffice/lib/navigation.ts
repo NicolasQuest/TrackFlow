@@ -1,14 +1,15 @@
 import type { NavItem } from "@/lib/models";
 
 /**
- * Secciones del menú lateral y del menú móvil. "Resumen" y "Envíos" tienen
- * página; "Devoluciones" y "Transportistas" son de relleno (mockup).
+ * Secciones del menú lateral y del menú móvil. "Resumen", "Inventario" y "Envíos"
+ * tienen página; "Devoluciones" y "Transportistas" son de relleno (mockup).
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Resumen" },
-  { href: "/envios", label: "Envíos" },
-  { href: "#devoluciones", label: "Devoluciones" },
-  { href: "#transportistas", label: "Transportistas" },
+  { href: "/inventory", label: "Inventario" },
+  { href: "/shipments", label: "Envíos" },
+  { href: "#returns", label: "Devoluciones" },
+  { href: "#carriers", label: "Transportistas" },
 ];
 
 /**
@@ -17,7 +18,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
  * Los enlaces de relleno (`#...`) nunca están activos. "/" solo coincide con
  * la ruta exacta; el resto, también con sus subrutas.
  *
- * @param pathname Ruta actual, por ejemplo `/envios`.
+ * @param pathname Ruta actual, por ejemplo `/shipments`.
  * @param href Destino del elemento del menú.
  */
 export function isCurrentPath(pathname: string, href: string): boolean {
@@ -30,7 +31,7 @@ export function isCurrentPath(pathname: string, href: string): boolean {
  * Título de la página actual para la barra superior: la etiqueta del elemento
  * del menú que coincide con la ruta, o "Resumen" si ninguno coincide.
  *
- * @param pathname Ruta actual, por ejemplo `/envios`.
+ * @param pathname Ruta actual, por ejemplo `/shipments`.
  */
 export function getPageTitle(pathname: string): string {
   return NAV_ITEMS.find((item) => isCurrentPath(pathname, item.href))?.label ?? "Resumen";

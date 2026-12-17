@@ -48,11 +48,11 @@ export default function ShipmentsToolbar({
   return (
     <div className="mt-4 flex flex-col gap-3 md:flex-row">
       <div className="md:flex-1">
-        <label htmlFor="envios-buscar" className="sr-only">
+        <label htmlFor="shipments-search" className="sr-only">
           Buscar envíos
         </label>
         <input
-          id="envios-buscar"
+          id="shipments-search"
           type="search"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
@@ -62,11 +62,11 @@ export default function ShipmentsToolbar({
       </div>
 
       <div className="md:w-56">
-        <label htmlFor="envios-transportista" className="sr-only">
+        <label htmlFor="shipments-carrier" className="sr-only">
           Filtrar por transportista
         </label>
         <select
-          id="envios-transportista"
+          id="shipments-carrier"
           value={carrier}
           onChange={(e) => onCarrierChange(e.target.value)}
           className={CONTROL_CLASSES}
@@ -81,11 +81,11 @@ export default function ShipmentsToolbar({
       </div>
 
       <div className="md:w-48">
-        <label htmlFor="envios-orden" className="sr-only">
+        <label htmlFor="shipments-sort" className="sr-only">
           Ordenar envíos
         </label>
         <select
-          id="envios-orden"
+          id="shipments-sort"
           value={sortKey}
           onChange={(e) => onSortChange(e.target.value as ShipmentSortKey)}
           className={CONTROL_CLASSES}

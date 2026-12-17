@@ -7,7 +7,7 @@ import WeeklySection from "@/components/WeeklySection";
 /**
  * Página principal del backoffice: indicadores y gráfico semanal, con datos
  * reales de la API y de la marca del usuario que inició sesión (sale del
- * token). Los envíos recientes tienen su propia página (`/envios`).
+ * token). Los envíos recientes tienen su propia página (`/shipments`).
  *
  * Cada sección pide sus datos en el servidor y va envuelta en su propio
  * `Suspense`: la página se muestra al instante con un indicador de carga en
