@@ -35,17 +35,17 @@ export async function login(_prev: LoginState | undefined, formData: FormData): 
         if (!response.ok) {
             return { error: "Credenciales inválidas", username }
         }
-        const {access_token, expires_in} = await response.json();
+        const { access_token: accessToken, expires_in: expiresIn } = await response.json();
 
-        if (typeof access_token !== "string" || typeof expires_in !== "number") {
+        if (typeof accessToken !== "string" || typeof expiresIn !== "number") {
          return { error: "No se pudo iniciar sesión. Inténtalo nuevamente." };
         }
-        ((await cookies()).set(SESSION_COOKIE, access_token, {
+        ((await cookies()).set(SESSION_COOKIE, accessToken, {
             httpOnly: true,
             sameSite: "lax",
             secure: process.env.NODE_ENV === "production",
             path:"/",
-            maxAge:expires_in
+            maxAge:expiresIn
         }))
     } catch {
         return { error: "No se pudo iniciar sesión. Inténtalo nuevamente." }

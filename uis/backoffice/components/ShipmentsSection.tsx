@@ -44,7 +44,7 @@ export default function ShipmentsSection({ data }: ShipmentsSectionProps) {
       const matchesCarrier = carrier === "" || shipment.carrier === carrier;
       const matchesText = 
         text === "" ||
-        shipment.tracking_number.toLowerCase().includes(text) ||
+        shipment.trackingNumber.toLowerCase().includes(text) ||
         shipment.destination.toLowerCase().includes(text) ||
         shipment.carrier.toLowerCase().includes(text);
       return matchesCarrier && matchesText;
@@ -52,7 +52,7 @@ export default function ShipmentsSection({ data }: ShipmentsSectionProps) {
 
     const sorted = [...filtered];
     if (sortKey === "weight") {
-      sorted.sort((a,b) => b.weight_kg - a.weight_kg);
+      sorted.sort((a,b) => b.weightKg - a.weightKg);
     } else if (sortKey === "destination") {
       sorted.sort((a,b) => a.destination.localeCompare(b.destination));
     }

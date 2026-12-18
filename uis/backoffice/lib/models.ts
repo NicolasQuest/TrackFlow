@@ -5,21 +5,21 @@ export type ShipmentStatus =
   | "entregado"
   | "incidencia";
 
-/** Un envío tal como lo devuelve `GET /shipments` (nombres en snake_case). */
+/** Un envío tal como lo devuelve `GET /shipments` (con los nombres ya en camelCase). */
 export type Shipment = {
   id: number;
-  tracking_number: string;
+  trackingNumber: string;
   carrier: string;
   origin: string;
   destination: string;
   status: ShipmentStatus;
   /** Peso del paquete en kilogramos. */
-  weight_kg: number;
+  weightKg: number;
   /** Fechas en formato ISO 8601. */
-  created_at: string;
-  promised_at: string;
+  createdAt: string;
+  promisedAt: string;
   /** Es `null` mientras el envío no se ha entregado. */
-  delivered_at: string | null;
+  deliveredAt: string | null;
 };
 
 /** Respuesta paginada de `GET /shipments`. */
@@ -28,7 +28,7 @@ export type ShipmentsResponse = {
   /** Total de envíos que cumplen el filtro, sin paginar. */
   total: number;
   page: number;
-  page_size: number;
+  pageSize: number;
 };
 
 /** Indicador clave (KPI) mostrado en una tarjeta del panel. */
@@ -66,10 +66,10 @@ export type NavItem = {
 };
 /** Formato de respuesta del KPI */
 export type KpisResponse = {
-  brand_id: number;
-  shipments_today: number;
-  open_incidents: number;
-  on_time_pct: number;
+  brandId: number;
+  shipmentsToday: number;
+  openIncidents: number;
+  onTimePct: number;
 };
 
 /** Criterio de ordenación de la tabla de envíos. */
@@ -83,10 +83,10 @@ export type InventoryItem = {
   /** Código del almacén (por ejemplo `zaragoza`). */
   warehouse: string;
   /** Nombre del almacén para mostrar. */
-  warehouse_name: string;
+  warehouseName: string;
   quantity: number;
   /** Stock mínimo: por debajo de este valor hay que reponer. */
-  min_stock: number;
+  minStock: number;
 };
 
 /** Un almacén de TrackFlow (una fila de `GET /warehouses`). */
@@ -95,3 +95,31 @@ export type WarehouseItem = {
   name: string;
   country: string;
 };
+
+/** Cuerpo para crear una orden de entrada o de salida. */
+export type OrderInput = {
+  sku: string;
+  /** Código del almacén (por ejemplo `zaragoza`). */
+  warehouse: string;
+  quantity: number;
+};
+
+/** Respuesta de `POST /inbound-orders`: la orden creada y el stock resultante. */
+export type OrderResponse = {
+  /** Identificador de la orden creada. */
+  id: number;
+  sku: string;
+  warehouse: string;
+  /** Unidades que movió la orden. */
+  quantity: number;
+  /** Stock que queda en ese almacén tras la orden. */
+  newQuantity: number;
+};
+
+/** Respuesta de `POST /outbound-orders`: lo anterior y si la salida cruzó el stock mínimo. */
+export type OutboundOrderResponse = OrderResponse & {
+  thresholdTriggered: boolean;
+};
+
+/** Resultado de una petición que puede ser rechazada por la API: los datos o el motivo. */
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };

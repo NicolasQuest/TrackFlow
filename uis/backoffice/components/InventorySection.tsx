@@ -26,14 +26,14 @@ type InventorySectionProps = {
  * Es un Client Component porque guarda el estado del filtro. No pide datos:
  * los recibe por props de `InventoryData` (Server Component). Los almacenes
  * del filtro salen de las propias filas. Una fila está "bajo mínimo" cuando
- * `quantity < min_stock`.
+ * `quantity < minStock`.
  */
 export default function InventorySection({ data }: InventorySectionProps) {
   const [warehouse, setWarehouse] = useState("");
 
   const rows = data ?? NO_ROWS;
   const warehouseOptions = useMemo(() => {
-    return [...new Map(rows.map((item) =>  [item.warehouse, item.warehouse_name]))]
+    return [...new Map(rows.map((item) =>  [item.warehouse, item.warehouseName]))]
   },[rows])
   
   const visible = useMemo(() => {
@@ -91,7 +91,7 @@ export default function InventorySection({ data }: InventorySectionProps) {
               </thead>
               <tbody>
                 {visible.map((item) => {
-                  const low = item.quantity < item.min_stock;
+                  const low = item.quantity < item.minStock;
                   return (
                     <tr key={`${item.sku}-${item.warehouse}`} className="border-b border-ink/5 last:border-0">
                       <td className="py-3 pr-4 font-medium">
@@ -102,7 +102,7 @@ export default function InventorySection({ data }: InventorySectionProps) {
                       </td>
                       <td className="hidden py-3 pr-4 md:table-cell">{item.name}</td>
                       <td className="hidden py-3 pr-4 md:table-cell">{item.category}</td>
-                      <td className="py-3 pr-4">{item.warehouse_name}</td>
+                      <td className="py-3 pr-4">{item.warehouseName}</td>
                       <td className="py-3 pr-4 text-right">
                         <span
                           className={
@@ -115,7 +115,7 @@ export default function InventorySection({ data }: InventorySectionProps) {
                           {low && <span className="sr-only"> (bajo mínimo)</span>}
                         </span>
                       </td>
-                      <td className="py-3 text-right">{item.min_stock}</td>
+                      <td className="py-3 text-right">{item.minStock}</td>
                     </tr>
                   );
                 })}

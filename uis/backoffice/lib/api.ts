@@ -1,7 +1,30 @@
 import { redirect } from "next/navigation";
-import type { KpisResponse, WeeklyPoint, ShipmentsResponse, InventoryItem, WarehouseItem} from "./models";
+import type { KpisResponse, WeeklyPoint, ShipmentsResponse, InventoryItem, WarehouseItem, OrderInput, OrderResponse, OutboundOrderResponse, ApiResult } from "./models";
 import { SESSION_COOKIE } from "./session";
 import { cookies } from "next/headers";
+
+/**
+ * Convierte recursivamente las claves de un JSON de `snake_case` a `camelCase`.
+ *
+ * La API de Python usa `snake_case`; en el front usamos `camelCase`. Se aplica
+ * en un solo sitio (`apiGet` y `apiPost`) para que ningún componente vea los
+ * nombres de la API. Solo cambia las claves: los valores no se tocan.
+ *
+ * @param value JSON ya parseado (objeto, lista o valor simple).
+ * @returns El mismo JSON con las claves en `camelCase`.
+ */
+function camelizeKeys(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(camelizeKeys);
+    if (value !== null && typeof value === "object") {
+        return Object.fromEntries(
+            Object.entries(value).map(([key, item]) => [
+                key.replace(/_([a-z0-9])/g, (_, char: string) => char.toUpperCase()),
+                camelizeKeys(item),
+            ])
+        );
+    }
+    return value;
+}
 
 /**
  * Hace un `GET` autenticado a la API y devuelve el JSON tipado.
@@ -18,7 +41,7 @@ import { cookies } from "next/headers";
  * FastAPI, con invalidación al crear un envío.
  *
  * @param path Ruta de la API, con su query string (por ejemplo, `/shipments?page=1`).
- * @returns El cuerpo de la respuesta, ya convertido a `T`.
+ * @returns El cuerpo de la respuesta, ya convertido a `T` y con las claves en `camelCase`.
  * @throws Error si la API responde con un estado distinto de 2xx y de 401.
  */
 async function apiGet<T>(path: string): Promise<T> {
@@ -35,7 +58,43 @@ async function apiGet<T>(path: string): Promise<T> {
     if (!res.ok) {
         throw new Error(`Error ${res.status} al pedir ${path}`);
     }
-    return res.json();
+    return camelizeKeys(await res.json()) as T;
+}
+
+
+/**
+ * Hace un `POST` autenticado a la API con un cuerpo JSON.
+ *
+ * Igual que `apiGet` en lo demás (URL base, token de la cookie, redirección a
+ * `/login` ante un 401, sin caché), pero **no lanza** si la API rechaza la
+ * petición (404, 409, 422...): devuelve el mensaje de la API para que el
+ * formulario lo muestre. Los errores del servidor (5xx) devuelven un mensaje
+ * genérico. Solo se puede llamar desde el servidor.
+ *
+ * @param path Ruta de la API (por ejemplo, `/inbound-orders`).
+ * @param body Cuerpo de la petición; se envía como JSON.
+ * @returns `{ ok: true, data }` si la API respondió 2xx, o `{ ok: false, error }` con el motivo.
+ */
+async function apiPost<T>(path: string, body: unknown): Promise<ApiResult<T>> {
+    const token = (await cookies()).get(SESSION_COOKIE)?.value;
+    if (!token) redirect("/login")
+
+    const res = await fetch(`${process.env.API_URL}${path}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        cache: "no-store"
+    });
+    if (res.status === 401) {
+        redirect("/login")
+    }
+    if (!res.ok) {
+        if (res.status >= 500) return { ok: false, error: "Error del servidor. Inténtalo de nuevo más tarde." };
+        const payload = await res.json().catch(() => null);
+        const detail = payload?.detail;
+        return { ok: false, error: typeof detail === "string" ? detail : "Los datos enviados no son válidos." };
+    }
+    return { ok: true, data: camelizeKeys(await res.json()) as T };
 }
 
 /**
@@ -84,3 +143,23 @@ export const fetchInventory = () =>
  */
 export const fetchWarehouses = () => 
     apiGet<WarehouseItem[]>("/warehouses")
+
+/**
+ * Crea una orden de entrada (`POST /inbound-orders`): suma unidades al stock
+ * de un SKU en un almacén.
+ *
+ * @param order SKU, código de almacén y cantidad.
+ * @returns La orden creada con el stock resultante, o el motivo del rechazo.
+ */
+export const createInboundOrder = (order: OrderInput) =>
+    apiPost<OrderResponse>("/inbound-orders", order)
+
+/**
+ * Crea una orden de salida (`POST /outbound-orders`): resta unidades al stock
+ * de un SKU en un almacén. La API responde 409 si no hay stock suficiente.
+ *
+ * @param order SKU, código de almacén y cantidad.
+ * @returns La orden creada, el stock resultante y si cruzó el mínimo, o el motivo del rechazo.
+ */
+export const createOutboundOrder = (order: OrderInput) =>
+    apiPost<OutboundOrderResponse>("/outbound-orders", order)

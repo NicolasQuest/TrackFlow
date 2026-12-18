@@ -45,7 +45,7 @@ export default function ShipmentsTable({ shipments }: ShipmentsTableProps) {
           {shipments.map((shipment) => (
             <tr key={shipment.id} className="border-b border-ink/5 last:border-0">
               <td className="py-3 pr-4 font-medium">
-                {shipment.tracking_number}
+                {shipment.trackingNumber}
                 <span className="block text-xs font-normal text-ink/70 md:hidden">
                   {shipment.carrier}
                 </span>
@@ -60,7 +60,7 @@ export default function ShipmentsTable({ shipments }: ShipmentsTableProps) {
                 </span>
               </td>
               <td className="py-3 text-right">
-                {formatDecimal(shipment.weight_kg)}
+                {formatDecimal(shipment.weightKg)}
               </td>
             </tr>
           ))}

@@ -11,9 +11,9 @@ import type { Kpi, KpisResponse } from "@/lib/models";
  */
 function toKpis(data: KpisResponse): Kpi[] {
   return [
-    { label: "Envíos hoy", value: data.shipments_today, format: "number" },
-    { label: "Entregas a tiempo", value: data.on_time_pct, format: "percent" },
-    { label: "Incidencias abiertas", value: data.open_incidents, format: "number" },
+    { label: "Envíos hoy", value: data.shipmentsToday, format: "number" },
+    { label: "Entregas a tiempo", value: data.onTimePct, format: "percent" },
+    { label: "Incidencias abiertas", value: data.openIncidents, format: "number" },
   ];
 }
 
