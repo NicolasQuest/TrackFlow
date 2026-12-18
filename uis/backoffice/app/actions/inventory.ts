@@ -79,7 +79,7 @@ export async function createOutbound(_prev: OrderState , formData: FormData): Pr
     }
 
     try {
-        const response = await createInboundOrder(order)
+        const response = await createOutboundOrder(order)
 
         if (!response.ok) {
             return { error: response.error}
