@@ -55,3 +55,28 @@ class WarehouseItem(BaseModel):
     code: str
     name: str
     country: str
+
+class InboundOrderCreate(BaseModel):
+    sku: Annotated[str, Field(max_length=100)]
+    warehouse: Annotated[str, Field(max_length=50)]
+    quantity: int = Field(gt=0, le=100)
+
+class InboundOrderResponse(BaseModel):
+    sku: str
+    warehouse:str
+    quantity: int
+    id: int
+    new_quantity: int
+
+class OutboundOrderCreate(BaseModel):
+    sku: Annotated[str, Field(max_length=100)]
+    warehouse: Annotated[str, Field(max_length=50)]
+    quantity: int = Field(gt=0, le=100)
+
+class OutboundOrderResponse(BaseModel):
+    sku: str
+    warehouse:str
+    quantity: int
+    id: int
+    new_quantity: int
+    threshold_triggered: bool

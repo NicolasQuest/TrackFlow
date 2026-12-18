@@ -22,8 +22,8 @@ from helpers import (
     serialize_shipment,
     today_midnight,
 )
-from models import Carrier, OrderStatus, Shipment, Service, Brand, StockLevel, Product, Warehouse
-from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse, InventoryItem, WarehouseItem
+from models import Carrier, OrderStatus, Shipment, Service, Brand, StockLevel, Product, Warehouse, User, InboundOrder, OutboundOrder
+from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse, InventoryItem, WarehouseItem, InboundOrderCreate, InboundOrderResponse, OutboundOrderCreate, OutboundOrderResponse
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 
@@ -269,3 +269,87 @@ def list_warehouses(db: Session = Depends(get_db)):
     es la misma para todos y se guarda 1 hora.
     """
     return db.scalars(select(Warehouse).order_by(Warehouse.code)).all()
+
+@app.post("/inbound-orders", status_code=201, response_model = InboundOrderResponse)
+def create_inbound_order(body: InboundOrderCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+
+    product = db.scalars(
+        select(Product).where(Product.sku == body.sku, Product.brand_id == current_user.brand_id)
+    ).first()
+    if product is None:
+        raise HTTPException(status_code=404, detail="SKU no encontrado")
+    
+    warehouse = db.scalars(
+        select(Warehouse).where(Warehouse.code == body.warehouse)
+    ).first()
+
+    if warehouse is None:
+        raise HTTPException(status_code=404,  detail="Warehouse no encontrado")
+
+    stock_level = db.scalars(
+        select(StockLevel).where(StockLevel.product_id == product.id, StockLevel.warehouse_id == warehouse.id).with_for_update()
+    ).first()
+    if stock_level is None:
+        stock_level = StockLevel(product_id = product.id, warehouse_id = warehouse.id, quantity= 0, min_stock = 0)
+        db.add(stock_level)
+
+    inbound_order = InboundOrder(product_id = product.id, warehouse_id = warehouse.id, quantity= body.quantity, user_id = current_user.id)
+    stock_level.quantity += body.quantity
+    new_quantity = stock_level.quantity
+    db.add(inbound_order)
+    db.commit()
+    db.refresh(inbound_order)
+
+    return {
+        "id": inbound_order.id,
+        "sku": product.sku,
+        "warehouse": warehouse.code,
+        "quantity": inbound_order.quantity,
+        "new_quantity": stock_level.quantity
+    }
+        
+@app.post("/outbound-orders", status_code=201, response_model = OutboundOrderResponse)
+def create_outbound_order(body: OutboundOrderCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    threshold_triggered = False
+    product = db.scalars(
+        select(Product).where(Product.sku == body.sku, Product.brand_id == current_user.brand_id)
+    ).first()
+    if product is None:
+        raise HTTPException(status_code=404, detail="SKU no encontrado")
+    
+    warehouse = db.scalars(
+        select(Warehouse).where(Warehouse.code == body.warehouse)
+    ).first()
+
+    if warehouse is None:
+        raise HTTPException(status_code=404,  detail="Warehouse no encontrado")
+
+    stock_level = db.scalars(
+        select(StockLevel).where(StockLevel.product_id == product.id, StockLevel.warehouse_id == warehouse.id).with_for_update()
+    ).first()
+    if stock_level is None:
+        raise HTTPException(status_code=404, detail="El producto no tiene stock en ese almacén")
+
+    if stock_level.quantity < body.quantity:
+        raise HTTPException(status_code=409, detail=f"No hay suficiente stock en el almacén, stock disponible: {stock_level.quantity}")
+
+    outbound_order = OutboundOrder(product_id = product.id, warehouse_id = warehouse.id, quantity= body.quantity, user_id = current_user.id)
+    previous_quantity = stock_level.quantity
+    stock_level.quantity -= body.quantity
+    new_stock_level = stock_level.quantity
+    threshold_triggered = previous_quantity >= stock_level.min_stock and stock_level.quantity < stock_level.min_stock
+    db.add(outbound_order)
+    db.commit()
+    db.refresh(outbound_order)
+
+    return {
+        "id": outbound_order.id,
+        "sku": product.sku,
+        "warehouse": warehouse.code,
+        "quantity": outbound_order.quantity,
+        "new_quantity": new_stock_level,
+        "threshold_triggered": threshold_triggered
+    }
+        
+
+    
