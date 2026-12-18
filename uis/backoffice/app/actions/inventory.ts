@@ -1,93 +1,77 @@
 'use server'
 
 import { createInboundOrder, createOutboundOrder } from "@/lib/api";
+import type { OutboundOrderResponse } from "@/lib/models";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 
-/** Estado que devuelven las acciones de órdenes al formulario: el motivo del error o los datos de la orden creada. */
-type OrderState = { error?: string, sku?: string, warehouse?: string, quantity?: number, newQuantity?: number, thresholdTriggered?: boolean };
+/**
+ * Estado que devuelve `createOrder` al formulario.
+ *
+ * Si falla trae `error` y los valores que escribió el usuario (`type`, `sku`,
+ * `warehouse` y `quantity`, como texto) para que el formulario los conserve. Si
+ * la orden se crea trae el stock resultante y no repite los campos, así que el
+ * formulario se vacía.
+ */
+type OrderState = { error?: string, type?: string, sku?: string, warehouse?: string, quantity?: string, newQuantity?: number, thresholdTriggered?: boolean };
+
+/** Devuelve el valor de un campo del formulario si es texto, o una cadena vacía. */
+const toText = (value: FormDataEntryValue | null) => typeof value === "string" ? value : "";
 
 /**
- * Crea una orden de entrada: suma unidades al stock de un SKU en un almacén
- * (`POST /inbound-orders`).
+ * Crea una orden de entrada o de salida según el campo `type` del formulario.
  *
- * Es una Server Action pensada para `useActionState`. Valida los campos del
- * formulario, llama a la API y, si la orden se crea, revalida `/inventory`
- * para que la tabla muestre el stock nuevo. Si la API la rechaza, devuelve su
- * mensaje; ante un fallo inesperado, un mensaje genérico.
+ * Es la acción que usa `useActionState` en `OrderForm`. Lee y valida los campos
+ * (`type`, `sku`, `warehouse`, `quantity`), llama a la API que corresponda
+ * (`POST /inbound-orders` suma unidades al stock; `POST /outbound-orders` las
+ * resta) y, si la orden se crea, revalida `/inventory` para que la tabla
+ * muestre el stock nuevo.
  *
- * @param _prev Estado de la ejecución anterior (no se usa).
- * @param formData Campos `sku`, `warehouse` (código) y `quantity` del formulario.
- * @returns La respuesta de la API con la orden creada, o `{ error }`.
- */
-export async function createInbound(_prev: OrderState , formData: FormData): Promise<OrderState> {
-
-    const sku = formData.get("sku");
-    const warehouse = formData.get("warehouse");
-    const quantity =  Number(formData.get("quantity"));
-   
-    if (typeof sku != "string" || typeof warehouse != "string" || !Number.isInteger(quantity)) {
-        return {error: "Datos inválidos"};
-    }
-    const order = {
-        "sku": sku,
-        "warehouse":warehouse,
-        "quantity": quantity,
-    }
-
-    try {
-        const response = await createInboundOrder(order)
-
-        if (!response.ok) {
-            return { error: response.error}
-        }
-        revalidatePath("/inventory")
-        return response.data;
-    } catch (e) {
-        unstable_rethrow(e)
-        return { error: "No se pudo crear la orden. Inténtalo nuevamente." }
-    }
-}
-
-/**
- * Crea una orden de salida: resta unidades al stock de un SKU en un almacén
- * (`POST /outbound-orders`).
- *
- * Igual que `createInbound`, es una Server Action para `useActionState` que
- * valida el formulario, llama a la API y revalida `/inventory`. La API la
- * rechaza con un 409 si no hay stock suficiente (el mensaje incluye el stock
- * disponible), y la respuesta de éxito indica además si la salida dejó el
- * stock por debajo del mínimo (`threshold_triggered`).
+ * Si la API la rechaza (por ejemplo, un 409 por falta de stock) devuelve su
+ * mensaje; ante un fallo inesperado, un mensaje genérico. En los errores
+ * devuelve también los valores del formulario, para que se conserven. En el
+ * éxito devuelve solo el stock resultante y, en las salidas, si cruzó el
+ * mínimo, así que el formulario se vacía.
  *
  * @param _prev Estado de la ejecución anterior (no se usa).
- * @param formData Campos `sku`, `warehouse` (código) y `quantity` del formulario.
- * @returns La respuesta de la API con la orden creada, o `{ error }`.
+ * @param formData Campos `type`, `sku`, `warehouse` (código) y `quantity` del formulario.
+ * @returns `{ newQuantity, thresholdTriggered }` si se creó la orden, o `{ error }` con los valores del formulario.
  */
-export async function createOutbound(_prev: OrderState , formData: FormData): Promise<OrderState> {
+export async function createOrder(_prev: OrderState, formData: FormData): Promise<OrderState> {
 
-    const sku = formData.get("sku");
-    const warehouse = formData.get("warehouse");
-    const quantity =  Number(formData.get("quantity"));
-   
-    if (typeof sku != "string" || typeof warehouse != "string" || !Number.isInteger(quantity)) {
-        return {error: "Datos inválidos"};
+    const values = {
+        type: toText(formData.get("type")),
+        sku: toText(formData.get("sku")),
+        warehouse: toText(formData.get("warehouse")),
+        quantity: toText(formData.get("quantity")),
+    };
+    const { type, sku, warehouse } = values;
+    const quantity = Number(values.quantity);
+
+    if (
+        (type !== "inbound" && type !== "outbound") ||
+        sku === "" ||
+        warehouse === "" ||
+        values.quantity === "" ||
+        !Number.isInteger(quantity)
+    ) {
+        return { error: "Datos inválidos", ...values };
     }
-    const order = {
-        "sku": sku,
-        "warehouse":warehouse,
-        "quantity": quantity,
-    }
+    const order = { sku, warehouse, quantity };
+    const create = type === "inbound" ? createInboundOrder : createOutboundOrder;
 
     try {
-        const response = await createOutboundOrder(order)
+        const response = await create(order)
 
         if (!response.ok) {
-            return { error: response.error}
+            return { error: response.error, ...values }
         }
         revalidatePath("/inventory")
-        return response.data;
+        // `thresholdTriggered` solo lo devuelve la API en las salidas
+        const { newQuantity, thresholdTriggered } = response.data as Partial<OutboundOrderResponse>;
+        return { newQuantity, thresholdTriggered };
     } catch (e) {
         unstable_rethrow(e)
-        return { error: "No se pudo crear la orden. Inténtalo nuevamente." }
+        return { error: "No se pudo crear la orden. Inténtalo nuevamente.", ...values }
     }
 }
