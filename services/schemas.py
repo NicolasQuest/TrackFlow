@@ -57,11 +57,22 @@ class WarehouseItem(BaseModel):
     country: str
 
 class InboundOrderCreate(BaseModel):
+    """Orden de entrada que envía el cliente (`POST /inbound-orders`).
+
+    `warehouse` es el código del almacén (por ejemplo `zaragoza`). La cantidad
+    va de 1 a 100; el usuario y la fecha los pone el servidor.
+    """
     sku: Annotated[str, Field(max_length=100)]
     warehouse: Annotated[str, Field(max_length=50)]
     quantity: int = Field(gt=0, le=100)
 
 class InboundOrderResponse(BaseModel):
+    """Respuesta de `POST /inbound-orders`: la orden creada y el stock resultante.
+
+    Attributes:
+        quantity: Unidades que sumó la orden.
+        new_quantity: Stock que queda en ese almacén tras la orden.
+    """
     sku: str
     warehouse:str
     quantity: int
@@ -69,14 +80,54 @@ class InboundOrderResponse(BaseModel):
     new_quantity: int
 
 class OutboundOrderCreate(BaseModel):
+    """Orden de salida que envía el cliente (`POST /outbound-orders`).
+
+    Igual que la de entrada: `warehouse` es el código del almacén y la cantidad
+    va de 1 a 100. La API responde 409 si no hay stock suficiente.
+    """
     sku: Annotated[str, Field(max_length=100)]
     warehouse: Annotated[str, Field(max_length=50)]
     quantity: int = Field(gt=0, le=100)
 
 class OutboundOrderResponse(BaseModel):
+    """Respuesta de `POST /outbound-orders`: la orden creada, el stock resultante y el aviso de mínimo.
+
+    Attributes:
+        quantity: Unidades que restó la orden.
+        new_quantity: Stock que queda en ese almacén tras la orden.
+        threshold_triggered: `True` si la salida dejó el stock por debajo del
+            mínimo (cruzó el umbral); si ya estaba por debajo, es `False`.
+    """
     sku: str
     warehouse:str
     quantity: int
     id: int
     new_quantity: int
     threshold_triggered: bool
+
+class InventoryCountCreate(BaseModel):
+    """Conteo físico de un SKU en un almacén (`POST /inventory/counts`).
+
+    `counted_quantity` puede ser 0: un almacén sin unidades es un conteo válido.
+    """
+    sku: Annotated[str, Field(max_length=100)]
+    warehouse: Annotated[str, Field(max_length=50)]
+    counted_quantity: int = Field(ge=0, le=100000)
+
+class InventoryCountResponse(BaseModel):
+    """Resultado de un conteo: lo que decía el sistema, lo contado y la diferencia."""
+    id: int
+    sku: str
+    warehouse: str
+    expected_quantity: int
+    counted_quantity: int
+    difference: int
+    discrepancy: bool
+
+class StockEditRequest(BaseModel):
+    """Intento de fijar el stock directamente (`PATCH /inventory/{sku}/stock`).
+
+    El sistema siempre lo rechaza con un 409: el stock solo cambia con órdenes.
+    """
+    warehouse: Annotated[str, Field(max_length=50)]
+    quantity: int = Field(ge=-100000, le=100000)

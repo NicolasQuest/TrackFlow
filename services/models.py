@@ -122,3 +122,17 @@ class OutboundOrder(Base):
     quantity: Mapped[int] = mapped_column()
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+class InventoryCount(Base):
+    __tablename__ = "inventory_counts"
+    __table_args__ = (
+        CheckConstraint("counted_quantity >= 0 AND expected_quantity >= 0"),
+    ) 
+    
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    warehouse_id: Mapped[int] = mapped_column(ForeignKey("warehouses.id"), index=True)
+    expected_quantity: Mapped[int] = mapped_column()
+    counted_quantity: Mapped[int] = mapped_column()
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)

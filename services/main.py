@@ -22,8 +22,8 @@ from helpers import (
     serialize_shipment,
     today_midnight,
 )
-from models import Carrier, OrderStatus, Shipment, Service, Brand, StockLevel, Product, Warehouse, User, InboundOrder, OutboundOrder
-from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse, InventoryItem, WarehouseItem, InboundOrderCreate, InboundOrderResponse, OutboundOrderCreate, OutboundOrderResponse
+from models import Carrier, OrderStatus, Shipment, Service, Brand, StockLevel, Product, Warehouse, User, InboundOrder, OutboundOrder, InventoryCount
+from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse, InventoryItem, WarehouseItem, InboundOrderCreate, InboundOrderResponse, OutboundOrderCreate, OutboundOrderResponse, InventoryCountResponse, InventoryCountCreate
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 
@@ -352,4 +352,45 @@ def create_outbound_order(body: OutboundOrderCreate, current_user: User = Depend
     }
         
 
-    
+@app.post("/inventory/counts", status_code=201, response_model = InventoryCountResponse)
+def count_inventory(body:InventoryCountCreate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    product = db.scalars(
+        select(Product).where(Product.sku == body.sku, Product.brand_id == current_user.brand_id)
+    ).first()
+    if product is None:
+        raise HTTPException(status_code=404, detail="SKU no encontrado")
+
+    warehouse = db.scalars(
+        select(Warehouse).where(Warehouse.code == body.warehouse)
+    ).first()
+    if warehouse is None:
+        raise HTTPException(status_code=404, detail="Warehouse no encontrado")
+
+    stock = db.scalars(
+        select(StockLevel).where(StockLevel.product_id == product.id, StockLevel.warehouse_id == warehouse.id)
+    ).first()
+    if stock is None:
+        raise HTTPException(status_code=404, detail="El producto no tiene stock en ese almacén")
+
+    difference = body.counted_quantity - stock.quantity
+    discrepancy = difference != 0
+    inventory_count = InventoryCount(
+        product_id=product.id,
+        warehouse_id=warehouse.id,
+        expected_quantity=stock.quantity,
+        counted_quantity=body.counted_quantity,
+        user_id=current_user.id,
+    )
+    db.add(inventory_count)
+    db.commit()
+    db.refresh(inventory_count)
+
+    return {
+        "id": inventory_count.id,
+        "sku": product.sku,
+        "warehouse": warehouse.code,
+        "expected_quantity": inventory_count.expected_quantity,
+        "counted_quantity": inventory_count.counted_quantity,
+        "difference": difference,
+        "discrepancy": discrepancy,
+    }
