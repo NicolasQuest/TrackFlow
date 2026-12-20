@@ -23,7 +23,7 @@ from helpers import (
     today_midnight,
 )
 from models import Carrier, OrderStatus, Shipment, Service, Brand, StockLevel, Product, Warehouse, User, InboundOrder, OutboundOrder, InventoryCount
-from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse, InventoryItem, WarehouseItem, InboundOrderCreate, InboundOrderResponse, OutboundOrderCreate, OutboundOrderResponse, InventoryCountResponse, InventoryCountCreate
+from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse, InventoryItem, WarehouseItem, InboundOrderCreate, InboundOrderResponse, OutboundOrderCreate, OutboundOrderResponse, InventoryCountResponse, InventoryCountCreate, StockEditRequest
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 
@@ -394,3 +394,19 @@ def count_inventory(body:InventoryCountCreate, current_user: User = Depends(get_
         "difference": difference,
         "discrepancy": discrepancy,
     }
+
+@app.patch("/inventory/{sku}/stock")
+def edit_stock(sku: str, body: StockEditRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Rechaza siempre la edición directa del stock.
+
+    El stock solo cambia con órdenes de entrada o de salida. Comprueba que el
+    SKU sea de la marca del usuario (404 si no, para no revelar productos de
+    otros clientes) y responde 409 sin modificar nada.
+    """
+    product = db.scalars(
+        select(Product).where(Product.sku == sku, Product.brand_id == current_user.brand_id)
+    ).first()
+    if product is None:
+        raise HTTPException(status_code=404, detail="SKU no encontrado")
+
+    raise HTTPException(status_code=409, detail="El stock no se edita directamente: usa una orden de entrada o de salida")
