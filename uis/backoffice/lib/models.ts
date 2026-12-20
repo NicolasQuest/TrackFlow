@@ -121,5 +121,29 @@ export type OutboundOrderResponse = OrderResponse & {
   thresholdTriggered: boolean;
 };
 
+/** Cuerpo para registrar un conteo físico de un SKU en un almacén. */
+export type CountInput = {
+  sku: string;
+  /** Código del almacén (por ejemplo `zaragoza`). */
+  warehouse: string;
+  /** Unidades que se han contado; puede ser 0. */
+  countedQuantity: number;
+};
+
+/** Respuesta de `POST /inventory/counts`: lo que decía el sistema, lo contado y la diferencia. */
+export type InventoryCountResponse = {
+  /** Identificador del conteo guardado. */
+  id: number;
+  sku: string;
+  warehouse: string;
+  /** Stock que tenía el sistema en el momento del conteo. */
+  expectedQuantity: number;
+  countedQuantity: number;
+  /** Contado menos esperado; negativo si faltan unidades. */
+  difference: number;
+  /** `true` si lo contado no coincide con el sistema. */
+  discrepancy: boolean;
+};
+
 /** Resultado de una petición que puede ser rechazada por la API: los datos o el motivo. */
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };

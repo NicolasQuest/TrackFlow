@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import type { KpisResponse, WeeklyPoint, ShipmentsResponse, InventoryItem, WarehouseItem, OrderInput, OrderResponse, OutboundOrderResponse, ApiResult } from "./models";
+import type { KpisResponse, WeeklyPoint, ShipmentsResponse, InventoryItem, WarehouseItem, OrderInput, OrderResponse, OutboundOrderResponse, CountInput, InventoryCountResponse, ApiResult } from "./models";
 import { SESSION_COOKIE } from "./session";
 import { cookies } from "next/headers";
 
@@ -163,3 +163,15 @@ export const createInboundOrder = (order: OrderInput) =>
  */
 export const createOutboundOrder = (order: OrderInput) =>
     apiPost<OutboundOrderResponse>("/outbound-orders", order)
+
+/**
+ * Registra un conteo físico (`POST /inventory/counts`): la API lo compara con
+ * el stock del sistema y guarda el resultado. No modifica el stock.
+ *
+ * La API recibe `counted_quantity` (snake_case), así que se renombra aquí.
+ *
+ * @param count SKU, código de almacén y cantidad contada.
+ * @returns El conteo con lo esperado, la diferencia y si hay discrepancia, o el motivo del rechazo.
+ */
+export const createInventoryCount = ({ sku, warehouse, countedQuantity }: CountInput) =>
+    apiPost<InventoryCountResponse>("/inventory/counts", { sku, warehouse, counted_quantity: countedQuantity })

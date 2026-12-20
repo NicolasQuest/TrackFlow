@@ -1,7 +1,7 @@
 'use server'
 
-import { createInboundOrder, createOutboundOrder } from "@/lib/api";
-import type { OutboundOrderResponse } from "@/lib/models";
+import { createInboundOrder, createInventoryCount, createOutboundOrder } from "@/lib/api";
+import type { InventoryCountResponse, OutboundOrderResponse } from "@/lib/models";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 
@@ -73,5 +73,62 @@ export async function createOrder(_prev: OrderState, formData: FormData): Promis
     } catch (e) {
         unstable_rethrow(e)
         return { error: "No se pudo crear la orden. Inténtalo nuevamente.", ...values }
+    }
+}
+
+/**
+ * Estado que devuelve `createCount` al formulario.
+ *
+ * Si falla trae `error` y los valores que escribió el usuario (`sku`,
+ * `warehouse` y `countedQuantity`, como texto) para que el formulario los
+ * conserve. Si el conteo se guarda trae `result` y no repite los campos, así
+ * que el formulario se vacía.
+ */
+type CountState = { error?: string, sku?: string, warehouse?: string, countedQuantity?: string, result?: InventoryCountResponse };
+
+/**
+ * Registra un conteo físico con los campos del formulario.
+ *
+ * Es la acción que usa `useActionState` en `CountForm`. Lee y valida `sku`,
+ * `warehouse` y `countedQuantity` (entero, puede ser 0) y llama a
+ * `POST /inventory/counts`, que compara lo contado con el stock del sistema.
+ * El conteo no cambia el stock, así que no revalida ninguna página.
+ *
+ * Si la API lo rechaza devuelve su mensaje; ante un fallo inesperado, uno
+ * genérico. En los errores devuelve también los valores del formulario.
+ *
+ * @param _prev Estado de la ejecución anterior (no se usa).
+ * @param formData Campos `sku`, `warehouse` (código) y `countedQuantity` del formulario.
+ * @returns `{ result }` con el conteo guardado, o `{ error }` con los valores del formulario.
+ */
+export async function createCount(_prev: CountState, formData: FormData): Promise<CountState> {
+
+    const values = {
+        sku: toText(formData.get("sku")),
+        warehouse: toText(formData.get("warehouse")),
+        countedQuantity: toText(formData.get("countedQuantity")),
+    };
+    const { sku, warehouse } = values;
+    const countedQuantity = Number(values.countedQuantity);
+
+    if (
+        sku === "" ||
+        warehouse === "" ||
+        values.countedQuantity === "" ||
+        !Number.isInteger(countedQuantity)
+    ) {
+        return { error: "Datos inválidos", ...values };
+    }
+
+    try {
+        const response = await createInventoryCount({ sku, warehouse, countedQuantity });
+
+        if (!response.ok) {
+            return { error: response.error, ...values };
+        }
+        return { result: response.data };
+    } catch (e) {
+        unstable_rethrow(e);
+        return { error: "No se pudo registrar el conteo. Inténtalo nuevamente.", ...values };
     }
 }

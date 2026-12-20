@@ -36,7 +36,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import insert, select, text
 
 from db import Base, SessionLocal, engine
-from models import Brand, Carrier, OrderStatus, Product, Service, Shipment, StockLevel, User, Warehouse
+from models import Brand, Carrier, InventoryCount, OrderStatus, Product, Service, Shipment, StockLevel, User, Warehouse
 
 SEED = 42
 BATCH_SIZE = 5000
@@ -103,6 +103,18 @@ INVENTORY = [
      {"los_angeles": (55, 20), "zaragoza": (9, 15)}),
 ]
 
+# Conteos físicos de ejemplo: (sku, código de almacén, cantidad contada). Lo
+# esperado es el stock de `INVENTORY`; hay 3 con discrepancia (de menos y de
+# más) y 3 que coinciden con el sistema. Los firma el usuario de la marca.
+INVENTORY_COUNTS = [
+    ("NOR-TSHIRT-M", "los_angeles", 9),
+    ("NOR-JACKET-L", "zaragoza", 60),
+    ("HP-EARBUD-01", "zaragoza", 15),
+    ("HP-CHARGER-65", "los_angeles", 95),
+    ("BG-SPEAKER-MINI", "zaragoza", 11),
+    ("BG-LIPBALM-4", "los_angeles", 320),
+]
+
 WAREHOUSES = {"US": "Los Ángeles, EE. UU.", "ES": "Zaragoza, España"}
 COUNTRY_LABEL = {"US": "EE. UU.", "ES": "España"}
 
@@ -137,18 +149,19 @@ def build_users(brands: list[Brand]) -> list[User]:
     ]
 
 
-def populate_inventory(db, brands: list[Brand]) -> tuple[int, int, int]:
-    """Crea los almacenes, los productos y el stock de `INVENTORY`.
+def populate_inventory(db, brands: list[Brand]) -> tuple[int, int, int, int]:
+    """Crea los almacenes, los productos, el stock de `INVENTORY` y los conteos de `INVENTORY_COUNTS`.
 
     Las tablas deben estar vacías. Debe llamarse con las marcas ya insertadas
-    (con `id`), porque cada producto se asocia a su marca por nombre.
+    (con `id`) y con sus usuarios añadidos a la sesión: cada producto se
+    asocia a su marca por nombre y cada conteo, al usuario de esa marca.
 
     Args:
         db: Sesión abierta de SQLAlchemy; no hace `commit`.
         brands: Marcas existentes, con su `id` asignado.
 
     Returns:
-        Tupla con el número de almacenes, productos y filas de stock creados.
+        Tupla con el número de almacenes, productos, filas de stock y conteos creados.
     """
     brand_ids = {brand.name: brand.id for brand in brands}
 
@@ -177,7 +190,23 @@ def populate_inventory(db, brands: list[Brand]) -> tuple[int, int, int]:
         for code, (quantity, min_stock) in stock.items()
     ]
     db.add_all(levels)
-    return len(warehouses), len(products), len(levels)
+
+    users_by_brand = {user.brand_id: user for user in db.scalars(select(User))}
+    products_by_sku = {product.sku: (product, stock) for product, stock in products}
+    counts = []
+    for sku, code, counted in INVENTORY_COUNTS:
+        product, stock = products_by_sku[sku]
+        counts.append(
+            InventoryCount(
+                product_id=product.id,
+                warehouse_id=warehouses[code].id,
+                expected_quantity=stock[code][0],
+                counted_quantity=counted,
+                user_id=users_by_brand[product.brand_id].id,
+            )
+        )
+    db.add_all(counts)
+    return len(warehouses), len(products), len(levels), len(counts)
 
 
 def seed_inventory() -> None:
@@ -195,10 +224,10 @@ def seed_inventory() -> None:
             raise SystemExit("No hay marcas: ejecuta primero `python seed.py`.")
 
         db.execute(text("TRUNCATE TABLE stock_levels, products, warehouses RESTART IDENTITY CASCADE"))
-        warehouses, products, levels = populate_inventory(db, brands)
+        warehouses, products, levels, counts = populate_inventory(db, brands)
         db.commit()
 
-    print(f"Listo: {warehouses} almacenes, {products} productos y {levels} filas de stock.")
+    print(f"Listo: {warehouses} almacenes, {products} productos, {levels} filas de stock y {counts} conteos.")
 
 
 def pick_created_at(rng: random.Random, now: datetime) -> datetime:
@@ -322,7 +351,8 @@ def seed(total_shipments: int) -> None:
         f"Listo: {len(CARRIERS)} transportistas, {len(BRANDS)} marcas, "
         f"{len(SERVICES)} servicios, {len(BRANDS)} usuarios (uno por marca), "
         f"{total_shipments} envíos, {inventory_counts[0]} almacenes, "
-        f"{inventory_counts[1]} productos y {inventory_counts[2]} filas de stock."
+        f"{inventory_counts[1]} productos, {inventory_counts[2]} filas de stock "
+        f"y {inventory_counts[3]} conteos."
     )
 
 
