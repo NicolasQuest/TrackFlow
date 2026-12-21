@@ -156,6 +156,7 @@ Las fichas de los eventos 1 a 5 están en el apartado 1.1 y las de los eventos 9
 - **Datos adicionales:** `order_type` (entrada, salida o inválido) e `invalid_fields` (lista de campos que fallaron: tipo, SKU, almacén o cantidad).
 - **Frase:** Capturamos `order_form_validation_failed` porque necesitamos saber con qué frecuencia y en qué campos falla la validación del formulario, lo que nos permite tomar la decisión de corregir la validación o el diseño del formulario cuando deja pasar datos que el servidor rechaza, o de investigar si hay envíos manipulados.
 - **Quién decide:** equipo técnico (frontend).
+- **Estado:** descartado en esta iteración: el formulario ya valida en el navegador y lo que importa de los rechazos lo cubre `order_rejected` (ver 3.3).
 
 ### 1.3 Otras secciones del backoffice
 
@@ -199,6 +200,7 @@ Autenticación, rendimiento, errores y navegación: partes del backoffice que no
 - **Datos que necesita:** `client_id`. Si se puede calcular al cerrar, `session_duration_seconds` (cuánto duró la sesión).
 - **Frase:** Capturamos `logout_completed` porque necesitamos saber cuántas sesiones terminan con un cierre voluntario y cuántas por caducidad, y cuánto duran, lo que nos permite tomar la decisión de ajustar la duración de la sesión con datos reales de uso.
 - **Quién decide:** equipo técnico.
+- **Estado:** descartado en esta iteración: no cambia ninguna decisión que no cubra ya `session_expired` (ver 3.3).
 
 #### Rendimiento
 
@@ -220,6 +222,7 @@ Autenticación, rendimiento, errores y navegación: partes del backoffice que no
 - **Datos que necesita:** `path`, `source` (servidor o navegador), `metric` (nombre de la métrica), `value_ms`, `js_transfer_kb` (peso del JavaScript descargado, solo en el navegador) y `client_id`.
 - **Frase:** Capturamos `page_load_recorded` porque necesitamos saber cuánto tarda en cargar cada sección y qué parte de ese tiempo es del servidor y cuál de las librerías y el JavaScript, lo que nos permite tomar la decisión de qué sección optimizar primero (dividir código, usar caché, reducir librerías).
 - **Quién decide:** equipo técnico (frontend).
+- **Estado:** diferido: `api_latency_recorded` y los registros de Next cubren lo accionable por ahora; se retoma si aparecen quejas de lentitud (ver 3.3).
 - **Nota:** la medida del servidor existe hoy en los logs de Next; la del navegador necesita código en el cliente. La del navegador refleja lo que el usuario vive de verdad.
 
 #### Errores
@@ -254,6 +257,7 @@ Autenticación, rendimiento, errores y navegación: partes del backoffice que no
 - **Datos que necesita:** `path` (la ruta visitada), `section` (nombre de la sección) y `client_id`. El usuario viaja en el envelope. No se guardan parámetros de la URL que puedan contener datos personales.
 - **Frase:** Capturamos `page_viewed` porque necesitamos saber qué secciones visitan más los operadores y con qué frecuencia, lo que nos permite tomar la decisión de priorizar mejoras, formación y soporte en las secciones más usadas y de revisar si hay secciones que casi nadie abre.
 - **Quién decide:** Ana (almacén) | equipo técnico.
+- **Estado:** diferido: no bloquea ninguna decisión actual; se añadirá en una segunda iteración (ver 3.3).
 
 ##### 18. `form_abandoned`
 
@@ -263,6 +267,7 @@ Autenticación, rendimiento, errores y navegación: partes del backoffice que no
 - **Datos que necesita:** `form` (órdenes o conteos), `filled_fields` (qué campos llegó a rellenar, solo los nombres, nunca los valores) y `time_spent_seconds`.
 - **Frase:** Capturamos `form_abandoned` porque necesitamos saber en qué formularios y en qué campo se abandona el flujo a medias, lo que nos permite tomar la decisión de simplificar o reordenar el formulario donde más se deja a medias.
 - **Quién decide:** equipo técnico (frontend).
+- **Estado:** descartado en esta iteración: con solo dos formularios el volumen sería bajo y el coste de instrumentarlo en el navegador es alto (ver 3.3).
 
 ### 1.4 Catálogo final
 
