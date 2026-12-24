@@ -178,7 +178,7 @@ Autenticación, rendimiento, errores y navegación: partes del backoffice que no
 - **Grupo:** oportunidad identificada
 - **Categoría:** autenticación
 - **Qué es / cuándo se dispara:** Un intento de acceso es rechazado por credenciales incorrectas: `POST /auth/login` responde 401.
-- **Datos que necesita:** `reason` (credenciales inválidas), `username_hash` (huella del usuario escrito, no el valor) e `ip_hash` (huella de la IP, opcional). Nunca la contraseña.
+- **Datos que necesita:** `reason` (credenciales inválidas o API no disponible), `username_hash` (huella del usuario escrito, no el valor) e `ip_hash` (huella de la IP, opcional). Nunca la contraseña.
 - **Datos sensibles:** el nombre de usuario escrito puede ser un dato personal y la IP también. Se guardan solo como huella (hash con sal) para poder agrupar intentos repetidos sin conservar el valor original. En este caso el usuario puede no existir, así que no hay `userId` en el envelope.
 - **Frase:** Capturamos `login_failed` porque necesitamos saber cuántos intentos de acceso fallan por día y si se concentran en un mismo usuario o en una misma IP, lo que nos permite tomar la decisión de activar un límite de intentos o un bloqueo temporal (hoy no existe) y de avisar a quien tiene problemas para entrar.
 - **Quién decide:** equipo técnico (seguridad).
@@ -219,10 +219,10 @@ Autenticación, rendimiento, errores y navegación: partes del backoffice que no
 - **Grupo:** oportunidad identificada
 - **Categoría:** rendimiento
 - **Qué es / cuándo se dispara:** Se registra cuánto tarda en cargar una sección del backoffice. Se puede medir desde dos sitios: en el servidor de Next (tiempo de renderizado de la ruta, separando el de Next del del código de la aplicación) y en el navegador del usuario, con las métricas de carga (primer contenido, contenido principal y estabilidad visual) y el peso de lo que descarga (JavaScript y librerías).
-- **Datos que necesita:** `path`, `source` (servidor o navegador), `metric` (nombre de la métrica), `value_ms`, `js_transfer_kb` (peso del JavaScript descargado, solo en el navegador) y `client_id`.
+- **Datos que necesita:** `path`, `metric` (nombre de la Web Vital), `value` (milisegundos, salvo CLS, que no tiene unidad) y `client_id`.
 - **Frase:** Capturamos `page_load_recorded` porque necesitamos saber cuánto tarda en cargar cada sección y qué parte de ese tiempo es del servidor y cuál de las librerías y el JavaScript, lo que nos permite tomar la decisión de qué sección optimizar primero (dividir código, usar caché, reducir librerías).
 - **Quién decide:** equipo técnico (frontend).
-- **Estado:** diferido: `api_latency_recorded` y los registros de Next cubren lo accionable por ahora; se retoma si aparecen quejas de lentitud (ver 3.3).
+- **Estado:** incluido en la fase de captura, solo con la medida del navegador (Web Vitals).
 - **Nota:** la medida del servidor existe hoy en los logs de Next; la del navegador necesita código en el cliente. La del navegador refleja lo que el usuario vive de verdad.
 
 #### Errores
@@ -257,7 +257,7 @@ Autenticación, rendimiento, errores y navegación: partes del backoffice que no
 - **Datos que necesita:** `path` (la ruta visitada), `section` (nombre de la sección) y `client_id`. El usuario viaja en el envelope. No se guardan parámetros de la URL que puedan contener datos personales.
 - **Frase:** Capturamos `page_viewed` porque necesitamos saber qué secciones visitan más los operadores y con qué frecuencia, lo que nos permite tomar la decisión de priorizar mejoras, formación y soporte en las secciones más usadas y de revisar si hay secciones que casi nadie abre.
 - **Quién decide:** Ana (almacén) | equipo técnico.
-- **Estado:** diferido: no bloquea ninguna decisión actual; se añadirá en una segunda iteración (ver 3.3).
+- **Estado:** incluido en la fase de captura.
 
 ##### 18. `form_abandoned`
 
@@ -271,7 +271,7 @@ Autenticación, rendimiento, errores y navegación: partes del backoffice que no
 
 ### 1.4 Catálogo final
 
-Resumen de los 18 eventos del catálogo: 5 obligatorios (del BRIEFING) y 13 oportunidades identificadas, en 5 categorías. La ficha completa de cada uno (cuándo se dispara, datos y la frase "Capturamos…") está en el apartado que indica la última columna. De los 18, 13 entran en el esquema de la Fase 2; los otros 5 (8, 12, 14, 17 y 18) no se instrumentan en esta iteración y sus motivos están en el apartado 3.3.
+Resumen de los 18 eventos del catálogo: 5 obligatorios (del BRIEFING) y 13 oportunidades identificadas, en 5 categorías. La ficha completa de cada uno (cuándo se dispara, datos y la frase "Capturamos…") está en el apartado que indica la última columna. De los 18, 15 entran en el esquema de la Fase 2; los otros 3 (8, 12 y 18) no se instrumentan en esta iteración y sus motivos están en el apartado 3.3.
 
 | # | `event_type` | Categoría | Grupo | Quién decide | Ficha |
 |---|---|---|---|---|---|
@@ -296,7 +296,7 @@ Resumen de los 18 eventos del catálogo: 5 obligatorios (del BRIEFING) y 13 opor
 
 ## Fase 2 — Event Envelope
 
-Esta fase define cómo es **todo** evento de TrackFlow (el envelope), cómo se nombran (la taxonomía), qué propiedades puede llevar cada uno (el allowlist) y cómo se tratan los datos sensibles. El contrato validable está en [`event-schemas.json`](event-schemas.json) (JSON Schema draft-07); este documento lo explica. Cubre los 5 eventos obligatorios y 8 adicionales, de cuatro categorías.
+Esta fase define cómo es **todo** evento de TrackFlow (el envelope), cómo se nombran (la taxonomía), qué propiedades puede llevar cada uno (el allowlist) y cómo se tratan los datos sensibles. El contrato validable está en [`event-schemas.json`](event-schemas.json) (JSON Schema draft-07); este documento lo explica. Cubre los 5 eventos obligatorios y 10 adicionales, de las cinco categorías.
 
 ### 2.1 Event Envelope
 
@@ -328,7 +328,8 @@ Todos los `event_type` siguen `entidad_acción`: primero lo que ocurre sobre qu�
 | `rejected` | El sistema impidió una acción | `direct_stock_edit_rejected`, `order_rejected` |
 | `succeeded` / `failed` | Resultado de un intento | `login_succeeded`, `login_failed` |
 | `expired` | Algo dejó de ser válido | `session_expired` |
-| `recorded` | Se midió algo | `api_latency_recorded`, `api_error_recorded` |
+| `recorded` | Se midió algo | `api_latency_recorded`, `api_error_recorded`, `page_load_recorded` |
+| `viewed` | Se abrió una sección | `page_viewed` |
 | `captured` | Se recogió algo del cliente | `frontend_error_captured` |
 
 Reglas: un evento por hecho (el endpoint, el almacén o el motivo son propiedades, no tipos distintos) y cada fallo genera un solo evento (por ejemplo, un rechazo de orden es `order_rejected` y no también `api_error_recorded`).
@@ -470,14 +471,14 @@ Un usuario inicia sesión correctamente: POST /auth/login valida las credenciale
 
 #### `login_failed` (oportunidad 10)
 
-Un intento de acceso es rechazado por credenciales incorrectas: POST /auth/login responde 401.
+Un intento de acceso no se completa: POST /auth/login responde 401 (credenciales incorrectas) o la API no está disponible (error de red o 5xx).
 
 - **Categoría:** autenticación  
 - **Decisión que habilita:** Activar un límite de intentos o un bloqueo temporal (hoy no existe) y avisar a quien tiene problemas para entrar (equipo técnico, seguridad).
 
 | Propiedad | Tipo | Obligatoria | Descripción |
 |---|---|---|---|
-| `reason` | `invalid_credentials` | sí | Motivo del fallo. Un único valor a propósito: no se distingue usuario inexistente de contraseña errónea para no revelar qué usuarios existen. |
+| `reason` | `invalid_credentials`, `network_error` | sí | Motivo del fallo: credenciales rechazadas, o API no disponible. No se distingue usuario inexistente de contraseña errónea para no revelar qué usuarios existen. |
 | `username_hash` | texto | sí | Huella SHA-256 con sal del usuario escrito (64 caracteres hexadecimales). Nunca el valor original. |
 | `ip_hash` | texto | no | Huella SHA-256 con sal de la IP de origen. Opcional. |
 
@@ -540,13 +541,40 @@ Una excepción no controlada ocurre en el navegador del usuario. Se captura con 
 | `client_id` | entero o null | no | Marca del usuario; null si el error ocurre sin sesión. Conviene rellenarlo en el servidor desde la sesión al recibir el evento, no confiar en el que envía el navegador. |
 | `browser` | texto | no | Nombre del navegador y su versión mayor (por ejemplo Chrome 131). No se guarda el texto completo del user agent, que permite reconocer a una persona. |
 
+#### `page_load_recorded` (oportunidad 14)
+
+El navegador mide la carga de una página con las Web Vitals. Un evento por métrica.
+
+- **Categoría:** rendimiento  
+- **Decisión que habilita:** Decidir qué sección optimizar primero (equipo técnico, frontend).
+
+| Propiedad | Tipo | Obligatoria | Descripción |
+|---|---|---|---|
+| `path` | texto | sí | Ruta de la página cargada, sin parámetros de URL ni fragmento. |
+| `metric` | `TTFB`, `FCP`, `LCP`, `CLS`, `INP` | sí | Nombre de la Web Vital. |
+| `value` | número | sí | Milisegundos, salvo CLS, que es una puntuación sin unidad. |
+| `client_id` | entero o null | no | Marca del usuario; null si la página se cargó sin sesión (el login). |
+
+#### `page_viewed` (oportunidad 17)
+
+Un usuario autenticado abre una sección del backoffice.
+
+- **Categoría:** navegación  
+- **Decisión que habilita:** Priorizar mejoras, formación y soporte en las secciones más usadas (Ana, equipo técnico).
+
+| Propiedad | Tipo | Obligatoria | Descripción |
+|---|---|---|---|
+| `path` | texto | sí | Ruta visitada, sin parámetros de URL ni fragmento. |
+| `section` | texto (minúsculas) | sí | Código de la sección (`summary`, `inventory`, `shipments`). |
+| `client_id` | entero | sí | Marca del usuario. |
+
 ### 2.4 Datos sensibles y anonimización
 
 Regla general: ningún evento lleva contraseñas, tokens, cookies, correos, nombres ni direcciones IP en claro. A la persona solo se la identifica por `userId` (un id interno). Los eventos de inventario describen mercancía de almacén y no llevan datos del destinatario ni del transportista.
 
 | Evento | Riesgo | Tratamiento antes de emitirlo |
 |---|---|---|
-| `login_failed` | **Alto**: el usuario escrito y la IP pueden ser datos personales | Se guardan solo como huella SHA-256 con sal (`username_hash`, `ip_hash`), nunca el valor. `userId` va en `null`. El motivo es un único valor (`invalid_credentials`) para no revelar qué usuarios existen. La contraseña no se guarda |
+| `login_failed` | **Alto**: el usuario escrito y la IP pueden ser datos personales | Se guardan solo como huella SHA-256 con sal (`username_hash`, `ip_hash`), nunca el valor. `userId` va en `null`. El motivo no distingue usuario inexistente de contraseña errónea, para no revelar qué usuarios existen. La contraseña no se guarda |
 | `frontend_error_captured` | **Medio**: los mensajes y las trazas pueden contener valores de la URL o del usuario | Se quitan los parámetros de la URL, el mensaje se recorta a 300 caracteres, no se envía la traza completa ni la IP, y del navegador solo su nombre y versión mayor |
 | `session_expired`, `api_latency_recorded`, `api_error_recorded` | **Bajo**: las rutas pueden llevar valores (un SKU, un id) | La ruta se guarda como plantilla (`/inventory/{sku}/stock`), sin valores ni parámetros de URL; el esquema rechaza `?` y `#` |
 | `order_rejected` | **Bajo**: puede llevar un SKU o un almacén inexistente escritos por el usuario | Los datos que dependen de un producto o almacén que no existen van en `null`; no se guarda texto libre |
@@ -554,8 +582,8 @@ Regla general: ningún evento lleva contraseñas, tokens, cookies, correos, nomb
 
 ### 2.5 Cómo se valida
 
-- `event-schemas.json` es un JSON Schema draft-07. La lista `oneOf` del final contiene los 13 eventos; un evento es válido si cumple exactamente uno.
-- Se comprobó con un validador real (`jsonschema` con comprobación de formatos): el esquema es válido, los 13 eventos de ejemplo se aceptan y se rechazan 23 casos inválidos (propiedad de más, propiedad que falta, valor fuera de la lista, `eventId` que no es UUID, `timestamp` que no es ISO 8601, ruta con parámetros, categoría con tilde, con mayúsculas o con espacios, usuario en claro en vez de huella y otros).
+- `event-schemas.json` es un JSON Schema draft-07. La lista `oneOf` del final contiene los 15 eventos; un evento es válido si cumple exactamente uno.
+- La primera versión (13 eventos) se comprobó con un validador real (`jsonschema` con comprobación de formatos): el esquema es válido, los 13 eventos de ejemplo se aceptan y se rechazan 23 casos inválidos (propiedad de más, propiedad que falta, valor fuera de la lista, `eventId` que no es UUID, `timestamp` que no es ISO 8601, ruta con parámetros, categoría con tilde, con mayúsculas o con espacios, usuario en claro en vez de huella y otros).
 - Reglas especiales: `order_rejected` exige `available_quantity` cuando el código es 409; `api_error_recorded` solo acepta errores 4xx y 5xx y excluye lo que ya cubren otros eventos (el 401, los 404, 409 y 422 de las órdenes y el 409 del cambio directo de stock); `login_succeeded` exige `userId` y `login_failed` lo exige `null`.
 - `product_category` es texto con formato (minúsculas, sin tildes ni espacios, solo letras, números y guiones bajos): al emitir se normaliza el valor de la base de datos, y una categoría nueva se acepta sin cambiar el esquema.
 
@@ -580,8 +608,10 @@ Regla general: ningún evento lleva contraseñas, tokens, cookies, correos, nomb
 | 11 | `session_expired` | Batch | Ajustar la duración del token se decide con la frecuencia de caducidades |
 | 13 | `api_latency_recorded` | Batch | Se consolida por minuto y se analiza en percentiles; ver 3.2 |
 | 16 | `frontend_error_captured` | Batch | Priorizar por repetición requiere acumular, no verlos uno a uno |
+| 14 | `page_load_recorded` | Batch | Se analiza en percentiles por sección |
+| 17 | `page_viewed` | Batch | El uso por sección se mira agregado |
 
-Resumen: 4 eventos por stream y 9 por batch.
+Resumen: 4 eventos por stream y 11 por batch.
 
 ### 3.2 Throttle y debounce
 
@@ -599,15 +629,13 @@ El **throttle** limita cuántos eventos se emiten en un intervalo; el **debounce
 
 #### Eventos considerados y no incluidos en el esquema
 
-El catálogo de la Fase 1 tiene 18 eventos y el esquema de la Fase 2 incluye 13. Estos cinco no se instrumentan en esta iteración:
+El catálogo de la Fase 1 tiene 18 eventos y el esquema de la Fase 2 incluye 15. `page_load_recorded` y `page_viewed` se difirieron al principio y se incorporaron en la fase de captura, para cubrir rendimiento y navegación. Estos tres no se instrumentan:
 
 | # | Evento | Decisión | Motivo |
 |---|---|---|---|
 | 8 | `order_form_validation_failed` | Descartado | El formulario ya valida en el navegador (campos obligatorios, mínimo y máximo, solo enteros), así que casi nunca llegan datos inválidos a la acción. Lo que importa de los rechazos lo cubre `order_rejected` |
 | 12 | `logout_completed` | Descartado | No cambia ninguna decisión que no cubra ya `session_expired`; con la duración de sesión basta |
 | 18 | `form_abandoned` | Descartado | Solo hay dos formularios, el volumen sería muy bajo y exige código en el navegador, con un coste alto para el valor que da; los fallos ya los cubren `order_rejected` y `inventory_count_registered` |
-| 14 | `page_load_recorded` | Diferido | Medir la carga real exige métricas del navegador. Por ahora `api_latency_recorded` y los registros de Next cubren lo accionable; se retoma si aparecen quejas de lentitud |
-| 17 | `page_viewed` | Diferido | Útil para saber qué secciones se usan, pero no bloquea ninguna decisión actual; se añadirá en una segunda iteración, y el esquema admite nuevos eventos sin cambiar los existentes |
 
 #### Datos que no se capturan
 

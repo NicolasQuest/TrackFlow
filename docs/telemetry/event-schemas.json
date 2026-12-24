@@ -767,7 +767,7 @@
       }
     },
     "login_failed": {
-      "description": "Un intento de acceso es rechazado por credenciales incorrectas: POST /auth/login responde 401.",
+      "description": "Un intento de acceso no se completa: POST /auth/login responde 401 (credenciales incorrectas) o la API no está disponible (error de red o 5xx).",
       "x-group": "oportunidad identificada",
       "x-category": "autenticación",
       "x-decision": "Activar un límite de intentos o un bloqueo temporal (hoy no existe) y avisar a quien tiene problemas para entrar (equipo técnico, seguridad).",
@@ -821,9 +821,10 @@
             "reason": {
               "type": "string",
               "enum": [
-                "invalid_credentials"
+                "invalid_credentials",
+                "network_error"
               ],
-              "description": "Motivo del fallo. Un único valor a propósito: no se distingue usuario inexistente de contraseña errónea para no revelar qué usuarios existen."
+              "description": "Motivo del fallo: invalid_credentials (401) o network_error (la API no responde o falla). No se distingue usuario inexistente de contraseña errónea para no revelar qué usuarios existen. Una sesión caducada es session_expired."
             },
             "username_hash": {
               "type": "string",
@@ -1251,6 +1252,156 @@
           }
         }
       }
+    },
+    "page_load_recorded": {
+      "description": "El navegador mide la carga de una página con las Web Vitals. Un evento por métrica.",
+      "x-group": "oportunidad identificada",
+      "x-category": "rendimiento",
+      "x-decision": "Decidir qué sección optimizar primero (dividir código, usar caché, reducir librerías) con lo que el usuario vive de verdad (equipo técnico, frontend).",
+      "x-pii": "No contiene datos personales. La ruta se guarda sin parámetros de URL.",
+      "x-volume": "Bajo: como máximo cinco eventos por carga completa de página.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "page_load_recorded"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "metric",
+            "value"
+          ],
+          "properties": {
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "metric": {
+              "type": "string",
+              "enum": [
+                "TTFB",
+                "FCP",
+                "LCP",
+                "CLS",
+                "INP"
+              ],
+              "description": "Nombre de la Web Vital."
+            },
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Valor de la métrica: milisegundos, salvo CLS, que es una puntuación sin unidad."
+            },
+            "client_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/client_id"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Marca del usuario; null si la página se cargó sin sesión (el login)."
+            }
+          }
+        }
+      }
+    },
+    "page_viewed": {
+      "description": "Un usuario autenticado abre una sección del backoffice.",
+      "x-group": "oportunidad identificada",
+      "x-category": "navegación",
+      "x-decision": "Priorizar mejoras, formación y soporte en las secciones más usadas y revisar las que casi nadie abre (Ana, equipo técnico).",
+      "x-pii": "No contiene datos personales. La ruta se guarda sin parámetros de URL. El usuario va en el envelope como userId (id interno).",
+      "x-volume": "Bajo: un evento por navegación entre secciones.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "page_viewed"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "section",
+            "client_id"
+          ],
+          "properties": {
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "section": {
+              "type": "string",
+              "maxLength": 50,
+              "pattern": "^[a-z0-9_]+$",
+              "description": "Código de la sección (summary, inventory, shipments)."
+            },
+            "client_id": {
+              "$ref": "#/definitions/client_id"
+            }
+          }
+        }
+      }
     }
   },
   "oneOf": [
@@ -1292,6 +1443,12 @@
     },
     {
       "$ref": "#/definitions/frontend_error_captured"
+    },
+    {
+      "$ref": "#/definitions/page_load_recorded"
+    },
+    {
+      "$ref": "#/definitions/page_viewed"
     }
   ]
 }

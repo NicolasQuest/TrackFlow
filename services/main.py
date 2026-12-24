@@ -24,6 +24,7 @@ from helpers import (
 )
 from models import Carrier, OrderStatus, Shipment, Service, Brand, StockLevel, Product, Warehouse, User, InboundOrder, OutboundOrder, InventoryCount
 from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse, InventoryItem, WarehouseItem, InboundOrderCreate, InboundOrderResponse, OutboundOrderCreate, OutboundOrderResponse, InventoryCountResponse, InventoryCountCreate, StockEditRequest
+from telemetry import router as telemetry_router
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 
@@ -38,7 +39,9 @@ app.add_middleware(
     allow_origins=origins,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
+    allow_credentials=True,
 )
+app.include_router(telemetry_router)
 Base.metadata.create_all(bind=engine)
 
 logging.basicConfig(level=logging.INFO)
@@ -348,6 +351,7 @@ def create_outbound_order(body: OutboundOrderCreate, current_user: User = Depend
         "warehouse": warehouse.code,
         "quantity": outbound_order.quantity,
         "new_quantity": new_stock_level,
+        "min_stock": stock_level.min_stock,
         "threshold_triggered": threshold_triggered
     }
         
