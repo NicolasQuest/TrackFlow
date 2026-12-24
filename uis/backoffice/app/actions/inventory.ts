@@ -84,7 +84,7 @@ export async function createOrder(_prev: OrderState, formData: FormData): Promis
  * conserve. Si el conteo se guarda trae `result` y no repite los campos, así
  * que el formulario se vacía.
  */
-type CountState = { error?: string, sku?: string, warehouse?: string, countedQuantity?: string, result?: InventoryCountResponse };
+export type CountState = { error?: string, sku?: string, warehouse?: string, countedQuantity?: string, result?: InventoryCountResponse };
 
 /**
  * Registra un conteo físico con los campos del formulario.
