@@ -13,6 +13,10 @@ export function setTelemetrySession(info: SessionInfo | null): void {
     session = info;
 }
 
+export function getClientId(): number | null {
+    return session?.clientId ?? null;
+}
+
 export function track(eventType: string, properties: Record<string, unknown>): void {
     const event: TelemetryEvent = {
         eventId: crypto.randomUUID(),

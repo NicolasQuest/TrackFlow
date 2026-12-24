@@ -13,7 +13,7 @@ import { unstable_rethrow } from "next/navigation";
  * la orden se crea trae el stock resultante y no repite los campos, así que el
  * formulario se vacía.
  */
-type OrderState = { error?: string, type?: string, sku?: string, warehouse?: string, quantity?: string, newQuantity?: number, thresholdTriggered?: boolean };
+export type OrderState = { error?: string, type?: string, sku?: string, warehouse?: string, quantity?: string, newQuantity?: number, thresholdTriggered?: boolean, orderId?: number, minStock?: number};
 
 /** Devuelve el valor de un campo del formulario si es texto, o una cadena vacía. */
 const toText = (value: FormDataEntryValue | null) => typeof value === "string" ? value : "";
@@ -68,8 +68,8 @@ export async function createOrder(_prev: OrderState, formData: FormData): Promis
         }
         revalidatePath("/inventory")
         // `thresholdTriggered` solo lo devuelve la API en las salidas
-        const { newQuantity, thresholdTriggered } = response.data as Partial<OutboundOrderResponse>;
-        return { newQuantity, thresholdTriggered };
+        const { newQuantity, thresholdTriggered, id: orderId, minStock } = response.data as Partial<OutboundOrderResponse>;
+        return { newQuantity, thresholdTriggered, orderId,  minStock  };
     } catch (e) {
         unstable_rethrow(e)
         return { error: "No se pudo crear la orden. Inténtalo nuevamente.", ...values }

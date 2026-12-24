@@ -119,6 +119,7 @@ export type OrderResponse = {
 /** Respuesta de `POST /outbound-orders`: lo anterior y si la salida cruzó el stock mínimo. */
 export type OutboundOrderResponse = OrderResponse & {
   thresholdTriggered: boolean;
+  minStock: number;
 };
 
 /** Cuerpo para registrar un conteo físico de un SKU en un almacén. */
