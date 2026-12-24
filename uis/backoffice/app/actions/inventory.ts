@@ -1,6 +1,6 @@
 'use server'
 
-import { createInboundOrder, createInventoryCount, createOutboundOrder } from "@/lib/api";
+import { createInboundOrder, createInventoryCount, createOutboundOrder, editStock } from "@/lib/api";
 import type { InventoryCountResponse, OutboundOrderResponse } from "@/lib/models";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
@@ -130,5 +130,41 @@ export async function createCount(_prev: CountState, formData: FormData): Promis
     } catch (e) {
         unstable_rethrow(e);
         return { error: "No se pudo registrar el conteo. Inténtalo nuevamente.", ...values };
+    }
+}
+
+/** Estado que devuelve `updateStock`: el error y si fue el rechazo (409) de la edición directa. */
+export type StockEditState = { error?: string, rejected?: boolean };
+
+/**
+ * Intenta editar el stock de un producto con los campos del formulario.
+ *
+ * La API rechaza siempre la edición directa con un 409. `rejected` distingue
+ * ese rechazo de otros fallos (datos inválidos, SKU inexistente, servidor caído).
+ *
+ * @param _prev Estado de la ejecución anterior (no se usa).
+ * @param formData Campos `sku`, `warehouse` (código) y `quantity` del formulario.
+ * @returns `{ error, rejected }` con el motivo.
+ */
+export async function updateStock(_prev: StockEditState, formData: FormData): Promise<StockEditState> {
+    const sku = toText(formData.get("sku"));
+    const warehouse = toText(formData.get("warehouse"));
+    const quantityText = toText(formData.get("quantity"));
+    const quantity = Number(quantityText);
+
+    if (sku === "" || warehouse === "" || quantityText === "" || !Number.isInteger(quantity)) {
+        return { error: "Datos inválidos" };
+    }
+
+    try {
+        const response = await editStock(sku, warehouse, quantity);
+
+        if (!response.ok) {
+            return { error: response.error, rejected: response.status === 409 };
+        }
+        return {};
+    } catch (e) {
+        unstable_rethrow(e);
+        return { error: "No se pudo editar el stock. Inténtalo nuevamente." };
     }
 }

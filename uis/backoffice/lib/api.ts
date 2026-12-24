@@ -75,12 +75,12 @@ async function apiGet<T>(path: string): Promise<T> {
  * @param body Cuerpo de la petición; se envía como JSON.
  * @returns `{ ok: true, data }` si la API respondió 2xx, o `{ ok: false, error }` con el motivo.
  */
-async function apiPost<T>(path: string, body: unknown): Promise<ApiResult<T>> {
+async function apiPost<T>(path: string, body: unknown, method = "POST"): Promise<ApiResult<T>> {
     const token = (await cookies()).get(SESSION_COOKIE)?.value;
     if (!token) redirect("/login")
 
     const res = await fetch(`${process.env.API_URL}${path}`, {
-        method: "POST",
+        method: method,
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify(body),
         cache: "no-store"
@@ -89,12 +89,12 @@ async function apiPost<T>(path: string, body: unknown): Promise<ApiResult<T>> {
         redirect("/login")
     }
     if (!res.ok) {
-        if (res.status >= 500) return { ok: false, error: "Error del servidor. Inténtalo de nuevo más tarde." };
+        if (res.status >= 500) return { ok: false, status: res.status, error: "Error del servidor. Inténtalo de nuevo más tarde." };
         const payload = await res.json().catch(() => null);
         const detail = payload?.detail;
-        return { ok: false, error: typeof detail === "string" ? detail : "Los datos enviados no son válidos." };
+        return { ok: false, status: res.status, error: typeof detail === "string" ? detail : "Los datos enviados no son válidos."};
     }
-    return { ok: true, data: camelizeKeys(await res.json()) as T };
+    return { ok: true, data: camelizeKeys(await res.json()) as T};
 }
 
 /**
@@ -175,3 +175,16 @@ export const createOutboundOrder = (order: OrderInput) =>
  */
 export const createInventoryCount = ({ sku, warehouse, countedQuantity }: CountInput) =>
     apiPost<InventoryCountResponse>("/inventory/counts", { sku, warehouse, counted_quantity: countedQuantity })
+
+/**
+ * Intenta fijar el stock directamente (`PATCH /inventory/{sku}/stock`).
+ *
+ * La API lo rechaza siempre con un 409, porque el stock solo cambia con órdenes.
+ *
+ * @param sku SKU del producto.
+ * @param warehouse Código del almacén.
+ * @param quantity Stock que se intenta fijar.
+ * @returns El motivo del rechazo y su `status`.
+ */
+export const editStock = (sku: string, warehouse: string, quantity: number) =>
+    apiPost<never>(`/inventory/${encodeURIComponent(sku)}/stock`, { warehouse, quantity }, "PATCH");
