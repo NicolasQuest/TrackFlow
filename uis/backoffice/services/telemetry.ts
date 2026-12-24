@@ -27,7 +27,8 @@ export function getClientId(): number | null {
 /**
  * Registra un evento de telemetría. Es la única forma de enviarlos.
  *
- * Añade los campos comunes (ids, hora, sesión, usuario y versión) y lo pone en
+ * Primero pasa por `guardEvent`, que puede descartarlo o quitarle propiedades.
+ * Después añade los campos comunes (ids, hora, sesión, usuario y versión) y lo pone en
  * la cola. La cola se envía al llegar a 20 eventos, a los 10 s del primero o al
  * ocultar la pestaña.
  *

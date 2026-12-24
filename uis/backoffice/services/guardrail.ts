@@ -1,3 +1,4 @@
+/** Propiedades comunes a todos los eventos de inventario. */
 const STOCK = ["warehouse", "client_id", "product_id", "product_category", "quantity"];
 
 /** Propiedades que puede llevar cada evento. Lo que no esté aquí no sale. */
@@ -22,8 +23,10 @@ const SAMPLED = ["page_viewed", "page_load_recorded"];
 /** Parte de las sesiones que se miden: 1 = todas, 0.5 = la mitad. */
 const SAMPLE_RATE = 1;
 
+/** Datos propios de un evento. */
 type Properties = Record<string, unknown>;
 
+/** Respuesta del usuario al aviso de telemetría. */
 export type Consent = "granted" | "denied";
 
 const CONSENT_COOKIE = "telemetry_consent";

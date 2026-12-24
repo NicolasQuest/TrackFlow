@@ -3,8 +3,10 @@
 import { getConsent, saveConsent, type Consent } from "@/services/guardrail";
 import { useState, useSyncExternalStore } from "react";
 
+/** La cookie no avisa cuando cambia, así que no hay nada a lo que suscribirse. */
 const noSubscription = () => () => {};
 
+/** Mismo estilo para aceptar y rechazar: ninguna opción destaca. */
 const BUTTON =
   "flex-1 cursor-pointer rounded-lg border border-ink/20 px-4 py-2 text-sm font-medium text-ink hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-accent";
 
