@@ -4,7 +4,7 @@ import { useActionState, useEffect } from "react";
 import { login, LoginState } from "@/app/actions/auth";
 import { track } from "@/services/telemetry";
 
-
+const REASONS = ["token_expired", "token_invalid", "cookie_missing"];
 /**
  * Formulario de inicio de sesión.
  *
@@ -13,7 +13,6 @@ import { track } from "@/services/telemetry";
  * error devuelto, conservando el usuario escrito.
  */
 export default function LoginForm() {
-    const REASONS = ["token_expired", "token_invalid", "cookie_missing"];
     const [state, formAction, pending] = useActionState(
         async( prev: LoginState | undefined, formData: FormData) => {
             const next = await login(prev, formData);

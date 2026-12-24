@@ -35,7 +35,9 @@ export default function StockEditForm({ item }: { item: InventoryItem }) {
       <input type="hidden" name="sku" value={item.sku} />
       <input type="hidden" name="warehouse" value={item.warehouse} />
       <div className="flex items-center gap-2">
+        {/* `key`: vuelve a crear el campo cuando una orden cambia el stock */}
         <input
+          key={item.quantity}
           type="number"
           name="quantity"
           step={1}
