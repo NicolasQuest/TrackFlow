@@ -159,3 +159,6 @@ export type TelemetryEvent = {
   requestId: string;
   properties: Record<string, unknown>;
 };
+
+/** Datos de la sesión que usa la telemetría. */
+export type SessionInfo = { sessionId: string; userId: number; clientId: number};

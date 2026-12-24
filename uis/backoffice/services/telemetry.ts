@@ -1,4 +1,4 @@
-import type { TelemetryEvent } from "@/lib/models";
+import type { SessionInfo, TelemetryEvent } from "@/lib/models";
 
 const ENDPOINT = process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT;
 const MAX_BATCH_SIZE = 20;
@@ -7,13 +7,18 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const SCHEMA_VERSION = "1.0.0";
 const queue: TelemetryEvent[] = []
 const MAX_RETRIES = 3; 
+let session : SessionInfo | null = null;
+
+export function setTelemetrySession(info: SessionInfo | null): void {
+    session = info;
+}
 
 export function track(eventType: string, properties: Record<string, unknown>): void {
     const event: TelemetryEvent = {
         eventId: crypto.randomUUID(),
         timestamp: new Date().toISOString(),
-        sessionId: "anonymous",
-        userId: null,
+        sessionId: session?.sessionId ?? "anonymous",
+        userId: session?.userId ?? null,
         event_type: eventType,
         schemaVersion: SCHEMA_VERSION,
         requestId: crypto.randomUUID(),
