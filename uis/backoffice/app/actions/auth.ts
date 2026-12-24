@@ -3,10 +3,20 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE } from "@/lib/session";
+import { createHash } from "node:crypto";
 
-/** Estado que devuelve `login` al formulario: mensaje de error y usuario escrito. */
-type LoginState = { error?: string, username?: string};
+/** Estado que devuelve `login` al formulario: mensaje de error, razón, y usuario hasheado. */
+export type LoginState = {
+  error?: string, 
+  username?: string,
+  reason?: "invalid_credentials" | "network_error", 
+  usernameHash?: string,
+};
 
+const hashUsername = (username: string) =>
+  createHash("sha256")
+    .update(`${process.env.TELEMETRY_HASH_SALT}${username.trim().toLowerCase()}`)
+    .digest("hex");
 /**
  * Inicia sesión: valida las credenciales contra `POST /auth/login` de la API
  * y guarda el token en una cookie `httpOnly`.
@@ -32,8 +42,21 @@ export async function login(_prev: LoginState | undefined, formData: FormData): 
             body: JSON.stringify({username, password}),
             cache: "no-store"
         })
+        if (response.status === 401) {
+            return {
+                error: "Credenciales inválidas",
+                username,
+                reason: "invalid_credentials",
+                usernameHash: hashUsername(username),
+            };
+        }
         if (!response.ok) {
-            return { error: "Credenciales inválidas", username }
+            return {
+                error: "No se pudo iniciar sesión. Inténtalo nuevamente.",
+                username,
+                reason: "network_error",
+                usernameHash: hashUsername(username),
+            };
         }
         const { access_token: accessToken, expires_in: expiresIn } = await response.json();
 
@@ -45,10 +68,15 @@ export async function login(_prev: LoginState | undefined, formData: FormData): 
             sameSite: "lax",
             secure: process.env.NODE_ENV === "production",
             path:"/",
-            maxAge:expiresIn
+            maxAge:expiresIn + 86_400
         }))
     } catch {
-        return { error: "No se pudo iniciar sesión. Inténtalo nuevamente." }
+        return {
+            error: "No se pudo iniciar sesión. Inténtalo nuevamente.",
+            username,
+            reason: "network_error",
+            usernameHash: hashUsername(username),
+        };
     }
     redirect("/")
 }

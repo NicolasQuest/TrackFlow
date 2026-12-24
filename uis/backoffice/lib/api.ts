@@ -46,14 +46,14 @@ function camelizeKeys(value: unknown): unknown {
  */
 async function apiGet<T>(path: string): Promise<T> {
     const token = (await cookies()).get(SESSION_COOKIE)?.value;
-    if (!token) redirect("/login")
+    if (!token) redirect("/login?reason=cookie_missing")
 
     const res = await fetch(`${process.env.API_URL}${path}`, { 
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store" 
     });
     if (res.status === 401) {
-        redirect("/login")
+        redirect("/login?reason=token_invalid")
     }
     if (!res.ok) {
         throw new Error(`Error ${res.status} al pedir ${path}`);
@@ -77,7 +77,7 @@ async function apiGet<T>(path: string): Promise<T> {
  */
 async function apiPost<T>(path: string, body: unknown, method = "POST"): Promise<ApiResult<T>> {
     const token = (await cookies()).get(SESSION_COOKIE)?.value;
-    if (!token) redirect("/login")
+    if (!token) redirect("/login?reason=cookie_missing")
 
     const res = await fetch(`${process.env.API_URL}${path}`, {
         method: method,
@@ -86,7 +86,7 @@ async function apiPost<T>(path: string, body: unknown, method = "POST"): Promise
         cache: "no-store"
     });
     if (res.status === 401) {
-        redirect("/login")
+        redirect("/login?reason=token_invalid")
     }
     if (!res.ok) {
         if (res.status >= 500) return { ok: false, status: res.status, error: "Error del servidor. Inténtalo de nuevo más tarde." };

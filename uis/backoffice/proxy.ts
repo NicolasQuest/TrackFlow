@@ -18,9 +18,16 @@ export function proxy(request: NextRequest) {
     const isLogin = request.nextUrl.pathname === "/login";
 
     if (!hasSession && !isLogin) {
-        return NextResponse.redirect(new URL("/login", request.url))
+        const url = new URL("/login", request.url);
+        url.searchParams.set("reason", token ? "token_expired" : "cookie_missing");
+        return NextResponse.redirect(url);
     }
     if (hasSession && isLogin) {
+        if (request.nextUrl.searchParams.get("reason") === "token_invalid") {
+            const response = NextResponse.next();
+            response.cookies.delete(SESSION_COOKIE);
+            return response;
+        }
         return NextResponse.redirect(new URL("/", request.url));
     }
 

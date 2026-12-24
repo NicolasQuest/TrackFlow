@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
-import { login } from "@/app/actions/auth";
+import { useActionState, useEffect } from "react";
+import { login, LoginState } from "@/app/actions/auth";
+import { track } from "@/services/telemetry";
 
 
 /**
@@ -12,8 +13,31 @@ import { login } from "@/app/actions/auth";
  * error devuelto, conservando el usuario escrito.
  */
 export default function LoginForm() {
+    const REASONS = ["token_expired", "token_invalid", "cookie_missing"];
+    const [state, formAction, pending] = useActionState(
+        async( prev: LoginState | undefined, formData: FormData) => {
+            const next = await login(prev, formData);
+            if (next?.reason) {
+                track("login_failed", {
+                    reason: next.reason,
+                    username_hash: next.usernameHash
+                })
+            } return next;
+        }, undefined,
+    );
 
-    const [state, formAction, pending] = useActionState(login, undefined);
+    useEffect(() => {
+        const reason = new
+        URLSearchParams(window.location.search).get("reason");
+        const hadSession = localStorage.getItem("lastLogin") !== null;
+        localStorage.removeItem("lastLogin");
+
+        if (!hadSession || !reason || !REASONS.includes(reason)) return;
+        track("session_expired", {
+            reason,
+            path: localStorage.getItem("lastPath") ?? "/",
+        });
+    }, []);
 
     return (
         <form
