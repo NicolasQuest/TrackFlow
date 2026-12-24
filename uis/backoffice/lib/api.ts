@@ -92,7 +92,7 @@ async function apiPost<T>(path: string, body: unknown, method = "POST"): Promise
         if (res.status >= 500) return { ok: false, status: res.status, error: "Error del servidor. Inténtalo de nuevo más tarde." };
         const payload = await res.json().catch(() => null);
         const detail = payload?.detail;
-        return { ok: false, status: res.status, error: typeof detail === "string" ? detail : "Los datos enviados no son válidos."};
+        return { ok: false, status: res.status, error: (typeof detail === "string" ? detail : detail?.message) ?? "Los datos enviados no son válidos." , code: detail?.code, availableQuantity: detail?.available_quantity};
     }
     return { ok: true, data: camelizeKeys(await res.json()) as T};
 }

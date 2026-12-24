@@ -32,41 +32,51 @@ type OrderFormProps = {
  */
 export default function OrderForm({ warehouses, skus }: OrderFormProps) {
   const trackOrder = (formData: FormData, result: OrderState) => {
-    if (result.orderId === undefined) return;
+      const sku = String(formData.get("sku"));
+      const item = skus?.find((s) => s.sku === sku);
+      if (!item) return;
 
-    const sku = String(formData.get("sku"));
-    const item = skus?.find((s) => s.sku === sku);
-    if (!item) return;
+      const base = {
+        warehouse: formData.get("warehouse"),
+        client_id: getClientId(),
+        product_id: sku,
+        product_category: item.category,
+        quantity: Number(formData.get("quantity")),
+      }
 
-    const base = {
-      warehouse: formData.get("warehouse"),
-      client_id: getClientId(),
-      product_id: sku,
-      product_category: item.category,
-      quantity: Number(formData.get("quantity")),
+      if (result.status && [404, 409, 422].includes(result.status)) {
+        track("order_rejected", {
+          ...base,
+          order_type: formData.get("type"),
+          reason: result.code ?? "invalid_data",
+          status_code: result.status,
+          available_quantity: result.availableQuantity,
+        });
+        return;
+      }
+
+        const name = formData.get("type")  === 'inbound' ? 'inbound_order_created' : 'outbound_order_created'
+      if (result.orderId === undefined) return;
+      track(name, {...base, order_id: result.orderId})
+
+      if (result.thresholdTriggered) {
+        track("stock_threshold_triggered", {
+          ...base,
+          new_quantity: result.newQuantity,
+          min_stock: result.minStock
+        })
+      }
     }
 
-    const name = formData.get("type")  === 'inbound' ? 'inbound_order_created' : 'outbound_order_created'
-    track(name, {...base, order_id: result.orderId})
-
-    if (result.thresholdTriggered) {
-      track("stock_threshold_triggered", {
-        ...base,
-        new_quantity: result.newQuantity,
-        min_stock: result.minStock
-      })
-    }
-  }
-
-  const [state, formAction, pending] = useActionState(
-    async (prev: OrderState, formData: FormData) => {
-      const next = await createOrder(prev, formData);
-      trackOrder(formData, next);
-      return next;
-    },
-    {},
-  );
-  const skusReduced = [...new Map(skus?.map((s) => [s.sku, s.name]))]
+    const [state, formAction, pending] = useActionState(
+      async (prev: OrderState, formData: FormData) => {
+        const next = await createOrder(prev, formData);
+        trackOrder(formData, next);
+        return next;
+      },
+      {},
+    );
+    const skusReduced = [...new Map(skus?.map((s) => [s.sku, s.name]))]
   return (
     <Card id="inventory-order">
       <h2 className="font-serif text-2xl text-ink">Registrar movimiento</h2>
