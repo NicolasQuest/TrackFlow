@@ -1,7 +1,8 @@
 """Modelos de Pydantic: validan el cuerpo (JSON)"""
 
-from typing import Annotated
-from pydantic import BaseModel, Field
+from typing import Annotated, Any
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from uuid import UUID
 
 
 class ShipmentCreate(BaseModel):
@@ -95,6 +96,7 @@ class OutboundOrderResponse(BaseModel):
     Attributes:
         quantity: Unidades que restó la orden.
         new_quantity: Stock que queda en ese almacén tras la orden.
+        min_stock: Mínimo configurado para ese SKU en ese almacén.
         threshold_triggered: `True` si la salida dejó el stock por debajo del
             mínimo (cruzó el umbral); si ya estaba por debajo, es `False`.
     """
@@ -103,6 +105,7 @@ class OutboundOrderResponse(BaseModel):
     quantity: int
     id: int
     new_quantity: int
+    min_stock: int
     threshold_triggered: bool
 
 class InventoryCountCreate(BaseModel):
@@ -131,3 +134,39 @@ class StockEditRequest(BaseModel):
     """
     warehouse: Annotated[str, Field(max_length=50)]
     quantity: int = Field(ge=-100000, le=100000)
+
+
+class TelemetryEvent(BaseModel):
+    """Envelope común de todos los eventos (apartado 2.1 del plan de telemetría).
+
+    Los ocho campos son obligatorios. Los nombres son los del contrato
+    (`docs/telemetry/event-schemas.json`): camelCase, salvo `event_type`.
+
+    Attributes:
+        eventId: Identificador único (UUID); permite detectar eventos reenviados.
+        timestamp: Momento de la captura (no del envío), con zona horaria.
+        sessionId: Sesión del usuario, o una anónima antes del login.
+        requestId: Identificador de correlación de una misma acción.
+        userId: Id interno del usuario; `None` si no está identificado.
+        event_type: Tipo de evento, en formato `entidad_acción`.
+        schemaVersion: Versión semver del esquema del evento (por ejemplo, `1.0.0`).
+        properties: Datos propios del evento, según su allowlist.
+    """
+    model_config = ConfigDict(extra="forbid")
+    eventId: UUID
+    timestamp: AwareDatetime
+    sessionId: str
+    requestId: str
+    userId: int | None
+    event_type: str
+    schemaVersion: str
+    properties: dict[str, Any]
+    
+
+class TelemetryBatch(BaseModel):
+    """Lote de eventos que envía el front (`POST /telemetry/events`).
+
+    Attributes:
+        events: Eventos del lote; si uno no es válido, se rechaza el lote entero.
+    """
+    events: list[TelemetryEvent]

@@ -36,7 +36,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import insert, select, text
 
 from db import Base, SessionLocal, engine
-from models import Brand, Carrier, InventoryCount, OrderStatus, Product, Service, Shipment, StockLevel, User, Warehouse
+from models import Brand, Carrier, InboundOrder, InventoryCount, OrderStatus, OutboundOrder, Product, Service, Shipment, StockLevel, User, Warehouse
 
 SEED = 42
 BATCH_SIZE = 5000
@@ -87,19 +87,19 @@ INVENTORY = [
      {"zaragoza": (140, 30), "los_angeles": (12, 30)}),
     ("Nórdika", "NOR-JACKET-L", "Chaqueta ligera talla L", "moda",
      {"zaragoza": (60, 15), "los_angeles": (22, 10)}),
-    ("Nórdika", "NOR-SERUM-30", "Sérum facial 30 ml", "cosmética",
+    ("Nórdika", "NOR-SERUM-30", "Sérum facial 30 ml", "cosmetica",
      {"zaragoza": (85, 25), "los_angeles": (0, 25)}),
-    ("Harbor & Pine", "HP-EARBUD-01", "Auriculares bluetooth", "electrónica",
+    ("Harbor & Pine", "HP-EARBUD-01", "Auriculares bluetooth", "electronica",
      {"los_angeles": (210, 40), "zaragoza": (18, 40)}),
-    ("Harbor & Pine", "HP-CHARGER-65", "Cargador USB-C 65 W", "electrónica",
+    ("Harbor & Pine", "HP-CHARGER-65", "Cargador USB-C 65 W", "electronica",
      {"los_angeles": (95, 30), "zaragoza": (45, 20)}),
     ("Harbor & Pine", "HP-HOODIE-L", "Sudadera con capucha talla L", "moda",
      {"los_angeles": (70, 25), "zaragoza": (30, 25)}),
-    ("Brightside Goods", "BG-LIPBALM-4", "Bálsamo labial (pack de 4)", "cosmética",
+    ("Brightside Goods", "BG-LIPBALM-4", "Bálsamo labial (pack de 4)", "cosmetica",
      {"los_angeles": (320, 60), "zaragoza": (75, 30)}),
-    ("Brightside Goods", "BG-SUNCREAM-50", "Crema solar SPF 50", "cosmética",
+    ("Brightside Goods", "BG-SUNCREAM-50", "Crema solar SPF 50", "cosmetica",
      {"los_angeles": (120, 40), "zaragoza": (38, 40)}),
-    ("Brightside Goods", "BG-SPEAKER-MINI", "Altavoz bluetooth mini", "electrónica",
+    ("Brightside Goods", "BG-SPEAKER-MINI", "Altavoz bluetooth mini", "electronica",
      {"los_angeles": (55, 20), "zaragoza": (9, 15)}),
 ]
 
@@ -113,6 +113,52 @@ INVENTORY_COUNTS = [
     ("HP-CHARGER-65", "los_angeles", 95),
     ("BG-SPEAKER-MINI", "zaragoza", 11),
     ("BG-LIPBALM-4", "los_angeles", 320),
+]
+
+# Historial de órdenes: (sku, código de almacén, tipo, unidades, días atrás).
+# "in" es una entrada y "out" una salida. Es coherente con el stock de
+# `INVENTORY`: aplicado en orden cronológico sobre el stock inicial (el final
+# menos lo que sumaron las entradas más lo que restaron las salidas) nunca
+# baja de 0 y termina justo en el stock actual. Hay 6 salidas que cruzan el
+# mínimo (camiseta LA, sérum LA, auriculares ZGZ, cargador ZGZ, crema solar ZGZ
+# y altavoz ZGZ)
+# y una (sérum LA, la última) que ya partía por debajo y no lo cruza.
+INVENTORY_ORDERS = [
+    ("NOR-TSHIRT-M", "los_angeles", "out", 20, 20),
+    ("NOR-TSHIRT-M", "los_angeles", "out", 18, 9),
+    ("NOR-TSHIRT-M", "zaragoza", "out", 25, 14),
+    ("NOR-TSHIRT-M", "zaragoza", "in", 25, 10),
+    ("NOR-JACKET-L", "zaragoza", "out", 20, 17),
+    ("NOR-JACKET-L", "zaragoza", "in", 40, 8),
+    ("NOR-JACKET-L", "los_angeles", "in", 15, 13),
+    ("NOR-JACKET-L", "los_angeles", "out", 8, 5),
+    ("NOR-SERUM-30", "los_angeles", "in", 40, 21),
+    ("NOR-SERUM-30", "los_angeles", "out", 20, 12),
+    ("NOR-SERUM-30", "los_angeles", "out", 20, 3),
+    ("NOR-SERUM-30", "zaragoza", "out", 30, 16),
+    ("NOR-SERUM-30", "zaragoza", "in", 30, 7),
+    ("HP-EARBUD-01", "los_angeles", "out", 40, 19),
+    ("HP-EARBUD-01", "los_angeles", "in", 80, 11),
+    ("HP-EARBUD-01", "zaragoza", "in", 30, 20),
+    ("HP-EARBUD-01", "zaragoza", "out", 15, 18),
+    ("HP-EARBUD-01", "zaragoza", "out", 27, 6),
+    ("HP-CHARGER-65", "los_angeles", "in", 50, 15),
+    ("HP-CHARGER-65", "los_angeles", "out", 35, 9),
+    ("HP-CHARGER-65", "zaragoza", "out", 25, 18),
+    ("HP-CHARGER-65", "zaragoza", "in", 30, 12),
+    ("HP-HOODIE-L", "los_angeles", "in", 40, 14),
+    ("HP-HOODIE-L", "los_angeles", "out", 30, 6),
+    ("BG-LIPBALM-4", "los_angeles", "in", 100, 16),
+    ("BG-LIPBALM-4", "los_angeles", "out", 80, 10),
+    ("BG-LIPBALM-4", "zaragoza", "out", 30, 12),
+    ("BG-LIPBALM-4", "zaragoza", "in", 40, 6),
+    ("BG-SUNCREAM-50", "zaragoza", "in", 30, 14),
+    ("BG-SUNCREAM-50", "zaragoza", "out", 22, 7),
+    ("BG-SPEAKER-MINI", "los_angeles", "in", 35, 11),
+    ("BG-SPEAKER-MINI", "los_angeles", "out", 25, 3),
+    ("BG-SPEAKER-MINI", "zaragoza", "in", 20, 19),
+    ("BG-SPEAKER-MINI", "zaragoza", "out", 10, 15),
+    ("BG-SPEAKER-MINI", "zaragoza", "out", 11, 4),
 ]
 
 WAREHOUSES = {"US": "Los Ángeles, EE. UU.", "ES": "Zaragoza, España"}
@@ -149,19 +195,21 @@ def build_users(brands: list[Brand]) -> list[User]:
     ]
 
 
-def populate_inventory(db, brands: list[Brand]) -> tuple[int, int, int, int]:
-    """Crea los almacenes, los productos, el stock de `INVENTORY` y los conteos de `INVENTORY_COUNTS`.
+def populate_inventory(db, brands: list[Brand]) -> tuple[int, int, int, int, int, int]:
+    """Crea los almacenes, los productos, el stock de `INVENTORY`, sus conteos y su historial de órdenes.
 
     Las tablas deben estar vacías. Debe llamarse con las marcas ya insertadas
     (con `id`) y con sus usuarios añadidos a la sesión: cada producto se
-    asocia a su marca por nombre y cada conteo, al usuario de esa marca.
+    asocia a su marca por nombre y cada conteo u orden, al usuario de esa marca.
+    El stock se crea ya en su valor final: las órdenes de `INVENTORY_ORDERS`
+    son solo historial y no lo modifican.
 
     Args:
         db: Sesión abierta de SQLAlchemy; no hace `commit`.
         brands: Marcas existentes, con su `id` asignado.
 
     Returns:
-        Tupla con el número de almacenes, productos, filas de stock y conteos creados.
+        Tupla con el número de almacenes, productos, filas de stock, conteos, órdenes de entrada y órdenes de salida creados.
     """
     brand_ids = {brand.name: brand.id for brand in brands}
 
@@ -206,7 +254,21 @@ def populate_inventory(db, brands: list[Brand]) -> tuple[int, int, int, int]:
             )
         )
     db.add_all(counts)
-    return len(warehouses), len(products), len(levels), len(counts)
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    inbound, outbound = [], []
+    for i, (sku, code, kind, quantity, days_ago) in enumerate(INVENTORY_ORDERS):
+        product, _ = products_by_sku[sku]
+        order = dict(
+            product_id=product.id,
+            warehouse_id=warehouses[code].id,
+            quantity=quantity,
+            user_id=users_by_brand[product.brand_id].id,
+            created_at=(now - timedelta(days=days_ago)).replace(hour=8 + i % 10, minute=(i * 7) % 60, second=0, microsecond=0),
+        )
+        (inbound if kind == "in" else outbound).append(InboundOrder(**order) if kind == "in" else OutboundOrder(**order))
+    db.add_all(inbound + outbound)
+    return len(warehouses), len(products), len(levels), len(counts), len(inbound), len(outbound)
 
 
 def seed_inventory() -> None:
@@ -224,10 +286,10 @@ def seed_inventory() -> None:
             raise SystemExit("No hay marcas: ejecuta primero `python seed.py`.")
 
         db.execute(text("TRUNCATE TABLE stock_levels, products, warehouses RESTART IDENTITY CASCADE"))
-        warehouses, products, levels, counts = populate_inventory(db, brands)
+        warehouses, products, levels, counts, inbound, outbound = populate_inventory(db, brands)
         db.commit()
 
-    print(f"Listo: {warehouses} almacenes, {products} productos, {levels} filas de stock y {counts} conteos.")
+    print(f"Listo: {warehouses} almacenes, {products} productos, {levels} filas de stock, {counts} conteos, {inbound} entradas y {outbound} salidas.")
 
 
 def pick_created_at(rng: random.Random, now: datetime) -> datetime:
@@ -352,7 +414,7 @@ def seed(total_shipments: int) -> None:
         f"{len(SERVICES)} servicios, {len(BRANDS)} usuarios (uno por marca), "
         f"{total_shipments} envíos, {inventory_counts[0]} almacenes, "
         f"{inventory_counts[1]} productos, {inventory_counts[2]} filas de stock "
-        f"y {inventory_counts[3]} conteos."
+        f"{inventory_counts[3]} conteos, {inventory_counts[4]} entradas y {inventory_counts[5]} salidas."
     )
 
 
