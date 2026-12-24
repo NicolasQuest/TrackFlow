@@ -350,7 +350,7 @@ Se registra una orden de entrada: POST /inbound-orders guarda la orden y suma un
 | `warehouse` | `los_angeles`, `zaragoza` | sí | Código del almacén. |
 | `client_id` | entero | sí | Id de la marca (cliente B2B) dueña del SKU. |
 | `product_id` | texto | sí | SKU del producto. Cada SKU pertenece a un único cliente. |
-| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). Al emitir se normaliza la de la base de datos (electrónica pasa a electronica). Una categoría nueva se acepta sin cambiar el esquema. |
+| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). La base de datos ya la guarda así (`electronica`, no `electrónica`). Una categoría nueva se acepta sin cambiar el esquema. |
 | `quantity` | entero | sí | Unidades que sumó la orden. |
 | `order_id` | entero | no | Identificador de la orden creada, para trazarla. |
 
@@ -366,7 +366,7 @@ Se registra una orden de salida: POST /outbound-orders guarda la orden y resta u
 | `warehouse` | `los_angeles`, `zaragoza` | sí | Código del almacén. |
 | `client_id` | entero | sí | Id de la marca (cliente B2B) dueña del SKU. |
 | `product_id` | texto | sí | SKU del producto. Cada SKU pertenece a un único cliente. |
-| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). Al emitir se normaliza la de la base de datos (electrónica pasa a electronica). Una categoría nueva se acepta sin cambiar el esquema. |
+| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). La base de datos ya la guarda así (`electronica`, no `electrónica`). Una categoría nueva se acepta sin cambiar el esquema. |
 | `quantity` | entero | sí | Unidades que restó la orden. |
 | `order_id` | entero | no | Identificador de la orden creada, para trazarla. |
 
@@ -382,7 +382,7 @@ Una salida deja el stock de un SKU por debajo del mínimo configurado. Se emite 
 | `warehouse` | `los_angeles`, `zaragoza` | sí | Código del almacén. |
 | `client_id` | entero | sí | Id de la marca (cliente B2B) dueña del SKU. |
 | `product_id` | texto | sí | SKU del producto. Cada SKU pertenece a un único cliente. |
-| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). Al emitir se normaliza la de la base de datos (electrónica pasa a electronica). Una categoría nueva se acepta sin cambiar el esquema. |
+| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). La base de datos ya la guarda así (`electronica`, no `electrónica`). Una categoría nueva se acepta sin cambiar el esquema. |
 | `quantity` | entero | sí | Unidades de la salida que cruzó el mínimo. |
 | `new_quantity` | entero | sí | Stock que queda tras la salida. |
 | `min_stock` | entero | sí | Mínimo configurado para ese SKU en ese almacén. |
@@ -399,7 +399,7 @@ Un usuario intenta modificar el stock directamente, fuera de una orden, y el sis
 | `warehouse` | `los_angeles`, `zaragoza` | sí | Código del almacén. |
 | `client_id` | entero | sí | Id de la marca (cliente B2B) dueña del SKU. |
 | `product_id` | texto | sí | SKU del producto. Cada SKU pertenece a un único cliente. |
-| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). Al emitir se normaliza la de la base de datos (electrónica pasa a electronica). Una categoría nueva se acepta sin cambiar el esquema. |
+| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). La base de datos ya la guarda así (`electronica`, no `electrónica`). Una categoría nueva se acepta sin cambiar el esquema. |
 | `quantity` | entero | sí | Valor que el usuario intentó fijar como stock (el rechazo no lo guarda). |
 
 #### `inventory_discrepancy_detected` (obligatorio, 5)
@@ -414,7 +414,7 @@ Un conteo físico detecta una diferencia entre el stock del sistema y el real: P
 | `warehouse` | `los_angeles`, `zaragoza` | sí | Código del almacén. |
 | `client_id` | entero | sí | Id de la marca (cliente B2B) dueña del SKU. |
 | `product_id` | texto | sí | SKU del producto. Cada SKU pertenece a un único cliente. |
-| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). Al emitir se normaliza la de la base de datos (electrónica pasa a electronica). Una categoría nueva se acepta sin cambiar el esquema. |
+| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). La base de datos ya la guarda así (`electronica`, no `electrónica`). Una categoría nueva se acepta sin cambiar el esquema. |
 | `quantity` | entero | sí | Diferencia entre lo contado y lo esperado (contado menos esperado); negativa si faltan unidades. Nunca 0: sin diferencia no hay discrepancia. |
 | `count_id` | entero | sí | Identificador del conteo guardado, para trazarlo. |
 | `expected_quantity` | entero | sí | Stock que decía el sistema en el momento del conteo. |
@@ -432,7 +432,7 @@ Se registra un conteo físico, con o sin diferencia: `POST /inventory/counts` gu
 | `warehouse` | `los_angeles`, `zaragoza` | sí | Código del almacén. |
 | `client_id` | entero | sí | Id de la marca (cliente B2B) dueña del SKU. |
 | `product_id` | texto | sí | SKU del producto. Cada SKU pertenece a un único cliente. |
-| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). Al emitir se normaliza la de la base de datos (electrónica pasa a electronica). Una categoría nueva se acepta sin cambiar el esquema. |
+| `product_category` | texto (minúsculas) | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). La base de datos ya la guarda así (`electronica`, no `electrónica`). Una categoría nueva se acepta sin cambiar el esquema. |
 | `quantity` | entero | sí | Diferencia entre lo contado y lo esperado (contado menos esperado); negativa si faltan unidades y 0 si el conteo coincide con el sistema. |
 | `expected_quantity` | entero | sí | Stock que decía el sistema en el momento del conteo. |
 | `counted_quantity` | entero | sí | Unidades contadas físicamente. |
@@ -451,7 +451,7 @@ La API rechaza una orden de entrada o de salida y no la guarda: POST /inbound-or
 | `warehouse` | `los_angeles`, `zaragoza` o null | sí | Código del almacén. |
 | `client_id` | entero o null | sí | Id de la marca (cliente B2B) dueña del SKU. |
 | `product_id` | texto o null | sí | SKU del producto. Cada SKU pertenece a un único cliente. |
-| `product_category` | texto (minúsculas) o null | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). Al emitir se normaliza la de la base de datos (electrónica pasa a electronica). Una categoría nueva se acepta sin cambiar el esquema. |
+| `product_category` | texto (minúsculas) o null | sí | Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). La base de datos ya la guarda así (`electronica`, no `electrónica`). Una categoría nueva se acepta sin cambiar el esquema. |
 | `quantity` | entero o null | sí | Unidades que se intentaron mover; null si el valor enviado ni siquiera era un número. |
 | `order_type` | `inbound`, `outbound` | sí | Tipo de orden rechazada: entrada o salida. |
 | `reason` | `sku_not_found`, `warehouse_not_found`, `no_stock_row`, `insufficient_stock`, `invalid_data` | sí | Motivo del rechazo. |
@@ -585,7 +585,7 @@ Regla general: ningún evento lleva contraseñas, tokens, cookies, correos, nomb
 - `event-schemas.json` es un JSON Schema draft-07. La lista `oneOf` del final contiene los 15 eventos; un evento es válido si cumple exactamente uno.
 - La primera versión (13 eventos) se comprobó con un validador real (`jsonschema` con comprobación de formatos): el esquema es válido, los 13 eventos de ejemplo se aceptan y se rechazan 23 casos inválidos (propiedad de más, propiedad que falta, valor fuera de la lista, `eventId` que no es UUID, `timestamp` que no es ISO 8601, ruta con parámetros, categoría con tilde, con mayúsculas o con espacios, usuario en claro en vez de huella y otros).
 - Reglas especiales: `order_rejected` exige `available_quantity` cuando el código es 409; `api_error_recorded` solo acepta errores 4xx y 5xx y excluye lo que ya cubren otros eventos (el 401, los 404, 409 y 422 de las órdenes y el 409 del cambio directo de stock); `login_succeeded` exige `userId` y `login_failed` lo exige `null`.
-- `product_category` es texto con formato (minúsculas, sin tildes ni espacios, solo letras, números y guiones bajos): al emitir se normaliza el valor de la base de datos, y una categoría nueva se acepta sin cambiar el esquema.
+- `product_category` es texto con formato (minúsculas, sin tildes ni espacios, solo letras, números y guiones bajos): la base de datos ya guarda el valor así, y una categoría nueva se acepta sin cambiar el esquema.
 
 ## Fase 3 — Estrategia de entrega
 

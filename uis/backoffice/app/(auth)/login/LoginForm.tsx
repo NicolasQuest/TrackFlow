@@ -4,13 +4,17 @@ import { useActionState, useEffect } from "react";
 import { login, LoginState } from "@/app/actions/auth";
 import { track } from "@/services/telemetry";
 
+/** Motivos de `session_expired` que admite el esquema. */
 const REASONS = ["token_expired", "token_invalid", "cookie_missing"];
+
 /**
  * Formulario de inicio de sesión.
  *
  * Es un Client Component porque usa `useActionState`: envía los campos a la
  * Server Action `login`, deshabilita el botón mientras se envía y muestra el
  * error devuelto, conservando el usuario escrito.
+ *
+ * Registra `login_failed` y, si se llega aquí con la sesión cortada, `session_expired`.
  */
 export default function LoginForm() {
     const [state, formAction, pending] = useActionState(

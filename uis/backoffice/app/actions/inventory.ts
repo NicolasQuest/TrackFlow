@@ -9,8 +9,9 @@ import { unstable_rethrow } from "next/navigation";
  * Estado que devuelve `createOrder` al formulario.
  *
  * Si falla trae `error` y los valores que escribió el usuario (`type`, `sku`,
- * `warehouse` y `quantity`, como texto) para que el formulario los conserve. Si
- * la orden se crea trae el stock resultante y no repite los campos, así que el
+ * `warehouse` y `quantity`, como texto) para que el formulario los conserve; si
+ * la rechazó la API, también `status`, `code` y `availableQuantity`. Si la orden
+ * se crea trae su id y el stock resultante y no repite los campos, así que el
  * formulario se vacía.
  */
 export type OrderState = { error?: string, type?: string, sku?: string, warehouse?: string, quantity?: string, newQuantity?: number, thresholdTriggered?: boolean, orderId?: number, minStock?: number, status?: number, code?: string, availableQuantity?: number};

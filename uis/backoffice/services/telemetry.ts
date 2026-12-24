@@ -9,14 +9,30 @@ const queue: TelemetryEvent[] = []
 const MAX_RETRIES = 3; 
 let session : SessionInfo | null = null;
 
+/**
+ * Guarda la sesión que se añade a cada evento.
+ *
+ * @param info Datos de la sesión, o `null` para olvidarla (al cerrar sesión).
+ */
 export function setTelemetrySession(info: SessionInfo | null): void {
     session = info;
 }
 
+/** Marca del usuario actual, o `null` si no hay sesión. */
 export function getClientId(): number | null {
     return session?.clientId ?? null;
 }
 
+/**
+ * Registra un evento de telemetría. Es la única forma de enviarlos.
+ *
+ * Añade los campos comunes (ids, hora, sesión, usuario y versión) y lo pone en
+ * la cola. La cola se envía al llegar a 20 eventos, a los 10 s del primero o al
+ * ocultar la pestaña.
+ *
+ * @param eventType Nombre del evento, tal como está en `event-schemas.json`.
+ * @param properties Datos propios del evento, en snake_case y sin datos personales.
+ */
 export function track(eventType: string, properties: Record<string, unknown>): void {
     const event: TelemetryEvent = {
         eventId: crypto.randomUUID(),
@@ -37,6 +53,13 @@ export function track(eventType: string, properties: Record<string, unknown>): v
     }
 }
 
+/**
+ * Envía un lote. Si falla la red o el servidor (5xx), reintenta hasta 3 veces
+ * (1, 2 y 4 s) y después lo descarta. Un 4xx no se reintenta: volvería a fallar.
+ *
+ * @param events Eventos del lote.
+ * @param attempt Reintentos ya hechos.
+ */
 async function sendBatch(events: TelemetryEvent[], attempt = 0): Promise<void> {
     if (!ENDPOINT)return;
         try {
@@ -60,6 +83,7 @@ async function sendBatch(events: TelemetryEvent[], attempt = 0): Promise<void> {
     }, 1000 * 2 ** attempt)
 }
 
+/** Saca un lote de la cola y lo envía. */
 function flush(): void {
     clearTimeout(timer);
     timer = undefined;
@@ -69,8 +93,13 @@ function flush(): void {
     void sendBatch(events);
 }
 
+/** Lotes que esperan un reintento; al ocultar la pestaña salen también. */
 const waiting = new Set<TelemetryEvent[]>();
 
+/**
+ * Envía todo lo pendiente con `sendBeacon`, que sigue adelante aunque la página
+ * se cierre. No permite reintentos.
+ */
 function flushWithBeacon(): void {
     clearTimeout(timer);
     timer = undefined;

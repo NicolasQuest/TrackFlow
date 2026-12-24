@@ -31,6 +31,7 @@ type OrderFormProps = {
  * `sku`, `warehouse`, `quantity`) son los que lee la acción.
  */
 export default function OrderForm({ warehouses, skus }: OrderFormProps) {
+  /** Registra la orden creada (y si cruzó el stock mínimo) o el rechazo de la API. */
   const trackOrder = (formData: FormData, result: OrderState) => {
       const sku = String(formData.get("sku"));
       const item = skus?.find((s) => s.sku === sku);

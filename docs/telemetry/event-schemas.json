@@ -58,7 +58,7 @@
       "type": "string",
       "maxLength": 50,
       "pattern": "^[a-z0-9_]+$",
-      "description": "Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). Al emitir se normaliza la de la base de datos (por ejemplo, electrónica pasa a electronica). Una categoría nueva se acepta sin cambiar el esquema."
+      "description": "Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). La base de datos ya la guarda así (por ejemplo, electronica y no electrónica). Una categoría nueva se acepta sin cambiar el esquema."
     },
     "inbound_order_created": {
       "description": "Se registra una orden de entrada: POST /inbound-orders guarda la orden y suma unidades al stock.",

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { SESSION_COOKIE } from "@/lib/session";
 import { createHash } from "node:crypto";
 
-/** Estado que devuelve `login` al formulario: mensaje de error, razón, y usuario hasheado. */
+/** Estado que devuelve `login` al formulario: el error, el usuario escrito y, para la telemetría, el motivo y la huella del usuario. */
 export type LoginState = {
   error?: string, 
   username?: string,
@@ -13,10 +13,12 @@ export type LoginState = {
   usernameHash?: string,
 };
 
+/** Huella SHA-256 con sal del usuario escrito: agrupa intentos sin guardar quién es. */
 const hashUsername = (username: string) =>
   createHash("sha256")
     .update(`${process.env.TELEMETRY_HASH_SALT}${username.trim().toLowerCase()}`)
     .digest("hex");
+
 /**
  * Inicia sesión: valida las credenciales contra `POST /auth/login` de la API
  * y guarda el token en una cookie `httpOnly`.
@@ -68,6 +70,7 @@ export async function login(_prev: LoginState | undefined, formData: FormData): 
             sameSite: "lax",
             secure: process.env.NODE_ENV === "production",
             path:"/",
+            // Un día más que el token, para que el proxy distinga una sesión caducada de una que nunca existió
             maxAge:expiresIn + 86_400
         }))
     } catch {

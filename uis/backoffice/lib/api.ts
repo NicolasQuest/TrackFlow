@@ -73,7 +73,9 @@ async function apiGet<T>(path: string): Promise<T> {
  *
  * @param path Ruta de la API (por ejemplo, `/inbound-orders`).
  * @param body Cuerpo de la petición; se envía como JSON.
- * @returns `{ ok: true, data }` si la API respondió 2xx, o `{ ok: false, error }` con el motivo.
+ * @param method Método HTTP; por defecto, `POST`.
+ * @returns `{ ok: true, data }` si la API respondió 2xx, o `{ ok: false, error, status }` con el
+ *   motivo. Si la API rechazó una orden, trae además `code` y, si falta stock, `availableQuantity`.
  */
 async function apiPost<T>(path: string, body: unknown, method = "POST"): Promise<ApiResult<T>> {
     const token = (await cookies()).get(SESSION_COOKIE)?.value;

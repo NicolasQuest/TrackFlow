@@ -9,6 +9,10 @@ import { SESSION_COOKIE, isTokenExpired } from "@/lib/session";
  * proxy no tiene `JWT_SECRET`): eso lo hace la API, y ante un 401 `apiGet`
  * redirige a `/login`.
  *
+ * Al mandar a `/login` añade `reason` a la URL, para que el formulario registre
+ * `session_expired`. Con `reason=token_invalid` borra la cookie y deja pasar: la
+ * API ya rechazó ese token, y devolverlo a `/` crearía un bucle.
+ *
  * @param request Petición entrante.
  * @returns Una redirección o `NextResponse.next()` para dejarla pasar.
  */

@@ -31,6 +31,7 @@ type CountFormProps = {
  * `warehouse`, `countedQuantity`) son los que lee la acción.
  */
 export default function CountForm({ warehouses, skus }: CountFormProps) {
+  /** Registra el conteo guardado y, si no cuadra, la discrepancia. */
   const trackCount = (state: CountState) => {
       const count = state.result;
       if (!count) return;
