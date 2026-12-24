@@ -147,3 +147,15 @@ export type InventoryCountResponse = {
 
 /** Resultado de una petición que puede ser rechazada por la API: los datos o el motivo. */
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+/** Evento de telemetría, con los mismos campos que `TelemetryEvent` en el backend. */
+export type TelemetryEvent = {
+  eventId: string;
+  timestamp: string;
+  sessionId: string;
+  userId: number | null;
+  event_type: string;
+  schemaVersion: string;
+  requestId: string;
+  properties: Record<string, unknown>;
+};
