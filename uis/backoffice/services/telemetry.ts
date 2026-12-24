@@ -1,4 +1,5 @@
 import type { SessionInfo, TelemetryEvent } from "@/lib/models";
+import { guardEvent } from "./guardrail";
 
 const ENDPOINT = process.env.NEXT_PUBLIC_TELEMETRY_ENDPOINT;
 const MAX_BATCH_SIZE = 20;
@@ -34,6 +35,9 @@ export function getClientId(): number | null {
  * @param properties Datos propios del evento, en snake_case y sin datos personales.
  */
 export function track(eventType: string, properties: Record<string, unknown>): void {
+    const safe = guardEvent(eventType, properties);
+    if (!safe) return;
+
     const event: TelemetryEvent = {
         eventId: crypto.randomUUID(),
         timestamp: new Date().toISOString(),
@@ -42,7 +46,7 @@ export function track(eventType: string, properties: Record<string, unknown>): v
         event_type: eventType,
         schemaVersion: SCHEMA_VERSION,
         requestId: crypto.randomUUID(),
-        properties,
+        properties: safe,
     }
 
     queue.push(event);
