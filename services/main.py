@@ -21,9 +21,11 @@ from helpers import (
     DEFAULT_DELIVERY_DAYS,
     serialize_shipment,
     today_midnight,
+    order_rejection,
 )
 from models import Carrier, OrderStatus, Shipment, Service, Brand, StockLevel, Product, Warehouse, User, InboundOrder, OutboundOrder, InventoryCount
 from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse, InventoryItem, WarehouseItem, InboundOrderCreate, InboundOrderResponse, OutboundOrderCreate, OutboundOrderResponse, InventoryCountResponse, InventoryCountCreate, StockEditRequest
+from telemetry import router as telemetry_router
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 
@@ -38,7 +40,9 @@ app.add_middleware(
     allow_origins=origins,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
+    allow_credentials=True,
 )
+app.include_router(telemetry_router)
 Base.metadata.create_all(bind=engine)
 
 logging.basicConfig(level=logging.INFO)
@@ -277,14 +281,14 @@ def create_inbound_order(body: InboundOrderCreate, current_user: User = Depends(
         select(Product).where(Product.sku == body.sku, Product.brand_id == current_user.brand_id)
     ).first()
     if product is None:
-        raise HTTPException(status_code=404, detail="SKU no encontrado")
+        raise order_rejection(404, "sku_not_found", "SKU no encontrado")
     
     warehouse = db.scalars(
         select(Warehouse).where(Warehouse.code == body.warehouse)
     ).first()
 
     if warehouse is None:
-        raise HTTPException(status_code=404,  detail="Warehouse no encontrado")
+        raise order_rejection(404, "warehouse_not_found", "Warehouse no encontrado")
 
     stock_level = db.scalars(
         select(StockLevel).where(StockLevel.product_id == product.id, StockLevel.warehouse_id == warehouse.id).with_for_update()
@@ -315,23 +319,28 @@ def create_outbound_order(body: OutboundOrderCreate, current_user: User = Depend
         select(Product).where(Product.sku == body.sku, Product.brand_id == current_user.brand_id)
     ).first()
     if product is None:
-        raise HTTPException(status_code=404, detail="SKU no encontrado")
+        raise order_rejection(404, "sku_not_found", "SKU no encontrado")
     
     warehouse = db.scalars(
         select(Warehouse).where(Warehouse.code == body.warehouse)
     ).first()
 
     if warehouse is None:
-        raise HTTPException(status_code=404,  detail="Warehouse no encontrado")
+        raise order_rejection(404, "warehouse_not_found", "Warehouse no encontrado")
 
     stock_level = db.scalars(
         select(StockLevel).where(StockLevel.product_id == product.id, StockLevel.warehouse_id == warehouse.id).with_for_update()
     ).first()
     if stock_level is None:
-        raise HTTPException(status_code=404, detail="El producto no tiene stock en ese almacén")
+        raise order_rejection(404, "no_stock_row", "El producto no tiene stock en ese almacén")
 
     if stock_level.quantity < body.quantity:
-        raise HTTPException(status_code=409, detail=f"No hay suficiente stock en el almacén, stock disponible: {stock_level.quantity}")
+        raise order_rejection(
+            409,
+            "insufficient_stock",
+            f"No hay suficiente stock en el almacén, stock disponible: {stock_level.quantity}",
+            available_quantity=stock_level.quantity,
+        )
 
     outbound_order = OutboundOrder(product_id = product.id, warehouse_id = warehouse.id, quantity= body.quantity, user_id = current_user.id)
     previous_quantity = stock_level.quantity
@@ -348,6 +357,7 @@ def create_outbound_order(body: OutboundOrderCreate, current_user: User = Depend
         "warehouse": warehouse.code,
         "quantity": outbound_order.quantity,
         "new_quantity": new_stock_level,
+        "min_stock": stock_level.min_stock,
         "threshold_triggered": threshold_triggered
     }
         

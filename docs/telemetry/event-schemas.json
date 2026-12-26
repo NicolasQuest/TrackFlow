@@ -1,0 +1,1454 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TrackFlow — esquemas de eventos de telemetría",
+  "$comment": "Ejemplo para ir construyendo. Un evento = envelope (campos comunes) + properties (payload propio con allowlist). Cada evento se escribe una vez en definitions y se añade a la lista oneOf de abajo.",
+  "definitions": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identificador único del evento (UUID v4). Sirve para deduplicar si el evento se reenvía."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Momento en que ocurrió el evento, en ISO 8601 y en UTC (por ejemplo 2026-12-21T14:39:05Z)."
+    },
+    "sessionId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Identificador de la sesión del usuario. Se crea al iniciar sesión."
+    },
+    "userId": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Usuario que provoca el evento. null en los eventos sin usuario identificado (por ejemplo login_failed). Es un id interno, nunca un correo ni un nombre."
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Versión del esquema del evento (semver). Sube cuando cambian sus propiedades."
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Identificador de correlación: el mismo valor en el front, el back y los logs de una misma petición."
+    },
+    "warehouse": {
+      "type": "string",
+      "enum": [
+        "los_angeles",
+        "zaragoza"
+      ],
+      "description": "Código del almacén."
+    },
+    "client_id": {
+      "type": "integer",
+      "description": "Id de la marca (cliente B2B) dueña del SKU."
+    },
+    "product_id": {
+      "type": "string",
+      "maxLength": 100,
+      "description": "SKU del producto. Cada SKU pertenece a un único cliente."
+    },
+    "product_category": {
+      "type": "string",
+      "maxLength": 50,
+      "pattern": "^[a-z0-9_]+$",
+      "description": "Categoría del producto, en minúsculas, sin tildes ni espacios (solo letras, números y guiones bajos). La base de datos ya la guarda así (por ejemplo, electronica y no electrónica). Una categoría nueva se acepta sin cambiar el esquema."
+    },
+    "inbound_order_created": {
+      "description": "Se registra una orden de entrada: POST /inbound-orders guarda la orden y suma unidades al stock.",
+      "x-group": "obligatorio",
+      "x-category": "negocio/inventario",
+      "x-decision": "Planificar la capacidad de almacén y el personal según el volumen entrante (Ana).",
+      "x-pii": "No contiene datos personales. El usuario va en el envelope como userId (id interno).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "inbound_order_created"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "warehouse",
+            "client_id",
+            "product_id",
+            "product_category",
+            "quantity"
+          ],
+          "properties": {
+            "warehouse": {
+              "$ref": "#/definitions/warehouse"
+            },
+            "client_id": {
+              "$ref": "#/definitions/client_id"
+            },
+            "product_id": {
+              "$ref": "#/definitions/product_id"
+            },
+            "product_category": {
+              "$ref": "#/definitions/product_category"
+            },
+            "quantity": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Unidades que sumó la orden."
+            },
+            "order_id": {
+              "type": "integer",
+              "description": "Identificador de la orden creada, para trazarla."
+            }
+          }
+        }
+      }
+    },
+    "outbound_order_created": {
+      "description": "Se registra una orden de salida: POST /outbound-orders guarda la orden y resta unidades al stock.",
+      "x-group": "obligatorio",
+      "x-category": "negocio/inventario",
+      "x-decision": "Detectar cuellos de botella operativos antes de que afecten el SLA de entrega (Ana).",
+      "x-pii": "No contiene datos personales. El usuario va en el envelope como userId (id interno).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "outbound_order_created"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "warehouse",
+            "client_id",
+            "product_id",
+            "product_category",
+            "quantity"
+          ],
+          "properties": {
+            "warehouse": {
+              "$ref": "#/definitions/warehouse"
+            },
+            "client_id": {
+              "$ref": "#/definitions/client_id"
+            },
+            "product_id": {
+              "$ref": "#/definitions/product_id"
+            },
+            "product_category": {
+              "$ref": "#/definitions/product_category"
+            },
+            "quantity": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Unidades que restó la orden."
+            },
+            "order_id": {
+              "type": "integer",
+              "description": "Identificador de la orden creada, para trazarla."
+            }
+          }
+        }
+      }
+    },
+    "stock_threshold_triggered": {
+      "description": "Una salida deja el stock de un SKU por debajo del mínimo configurado. Se emite solo cuando la salida cruza el mínimo (antes estaba en el mínimo o por encima), no en cada salida de un SKU que ya estaba bajo.",
+      "x-group": "obligatorio",
+      "x-category": "negocio/inventario",
+      "x-decision": "Alertar al cliente y al equipo comercial antes de un quiebre de stock (Miguel).",
+      "x-pii": "No contiene datos personales. El usuario va en el envelope como userId (id interno).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "stock_threshold_triggered"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "warehouse",
+            "client_id",
+            "product_id",
+            "product_category",
+            "quantity",
+            "new_quantity",
+            "min_stock"
+          ],
+          "properties": {
+            "warehouse": {
+              "$ref": "#/definitions/warehouse"
+            },
+            "client_id": {
+              "$ref": "#/definitions/client_id"
+            },
+            "product_id": {
+              "$ref": "#/definitions/product_id"
+            },
+            "product_category": {
+              "$ref": "#/definitions/product_category"
+            },
+            "quantity": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Unidades de la salida que cruzó el mínimo."
+            },
+            "new_quantity": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Stock que queda tras la salida."
+            },
+            "min_stock": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Mínimo configurado para ese SKU en ese almacén."
+            }
+          }
+        }
+      }
+    },
+    "direct_stock_edit_rejected": {
+      "description": "Un usuario intenta modificar el stock directamente, fuera de una orden, y el sistema lo rechaza: PATCH /inventory/{sku}/stock responde siempre 409.",
+      "x-group": "obligatorio",
+      "x-category": "negocio/inventario",
+      "x-decision": "Reforzar la capacitación o los permisos en el almacén donde esto ocurre con más frecuencia (operaciones de almacén).",
+      "x-pii": "No contiene datos personales. El usuario va en el envelope como userId (id interno).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "direct_stock_edit_rejected"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "warehouse",
+            "client_id",
+            "product_id",
+            "product_category",
+            "quantity"
+          ],
+          "properties": {
+            "warehouse": {
+              "$ref": "#/definitions/warehouse"
+            },
+            "client_id": {
+              "$ref": "#/definitions/client_id"
+            },
+            "product_id": {
+              "$ref": "#/definitions/product_id"
+            },
+            "product_category": {
+              "$ref": "#/definitions/product_category"
+            },
+            "quantity": {
+              "type": "integer",
+              "minimum": -100000,
+              "maximum": 100000,
+              "description": "Valor que el usuario intentó fijar como stock (el rechazo no lo guarda)."
+            }
+          }
+        }
+      }
+    },
+    "inventory_discrepancy_detected": {
+      "description": "Un conteo físico detecta una diferencia entre el stock del sistema y el real: POST /inventory/counts guarda un conteo cuya diferencia no es 0.",
+      "x-group": "obligatorio",
+      "x-category": "negocio/inventario",
+      "x-decision": "Priorizar las auditorías de inventario en los SKUs con mayor tasa de discrepancia (Ana).",
+      "x-pii": "No contiene datos personales. El usuario va en el envelope como userId (id interno).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "inventory_discrepancy_detected"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "warehouse",
+            "client_id",
+            "product_id",
+            "product_category",
+            "quantity",
+            "count_id",
+            "expected_quantity",
+            "counted_quantity"
+          ],
+          "properties": {
+            "warehouse": {
+              "$ref": "#/definitions/warehouse"
+            },
+            "client_id": {
+              "$ref": "#/definitions/client_id"
+            },
+            "product_id": {
+              "$ref": "#/definitions/product_id"
+            },
+            "product_category": {
+              "$ref": "#/definitions/product_category"
+            },
+            "quantity": {
+              "type": "integer",
+              "not": {
+                "const": 0
+              },
+              "description": "Diferencia entre lo contado y lo esperado (contado menos esperado); negativa si faltan unidades. Nunca 0: sin diferencia no hay discrepancia."
+            },
+            "count_id": {
+              "type": "integer",
+              "description": "Identificador del conteo guardado, para trazarlo."
+            },
+            "expected_quantity": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Stock que decía el sistema en el momento del conteo."
+            },
+            "counted_quantity": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Unidades contadas físicamente."
+            }
+          }
+        }
+      }
+    },
+    "inventory_count_registered": {
+      "description": "Se registra un conteo físico, con o sin diferencia: `POST /inventory/counts` guarda el conteo, lo compara con el stock del sistema y no modifica el stock.",
+      "x-group": "oportunidad identificada",
+      "x-category": "negocio/inventario",
+      "x-decision": "Calcular la tasa de discrepancia y priorizar las auditorías de inventario en los SKUs y almacenes donde más falla el sistema (Ana).",
+      "x-pii": "No contiene datos personales. El usuario va en el envelope como userId (id interno).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "inventory_count_registered"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "warehouse",
+            "client_id",
+            "product_id",
+            "product_category",
+            "quantity",
+            "expected_quantity",
+            "counted_quantity",
+            "discrepancy"
+          ],
+          "properties": {
+            "warehouse": {
+              "$ref": "#/definitions/warehouse"
+            },
+            "client_id": {
+              "$ref": "#/definitions/client_id"
+            },
+            "product_id": {
+              "$ref": "#/definitions/product_id"
+            },
+            "product_category": {
+              "$ref": "#/definitions/product_category"
+            },
+            "quantity": {
+              "type": "integer",
+              "description": "Diferencia entre lo contado y lo esperado (contado menos esperado); negativa si faltan unidades y 0 si el conteo coincide con el sistema."
+            },
+            "expected_quantity": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Stock que decía el sistema en el momento del conteo."
+            },
+            "counted_quantity": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Unidades contadas físicamente."
+            },
+            "count_id": {
+              "type": "integer",
+              "description": "Identificador del conteo guardado, para trazarlo."
+            },
+            "discrepancy": {
+              "type": "boolean",
+              "description": "true si lo contado no coincide con el sistema (la diferencia no es 0)."
+            }
+          }
+        }
+      }
+    },
+    "path": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^/[^?#]*$",
+      "description": "Ruta de la página, sin parámetros de URL ni fragmento (pueden contener datos personales)."
+    },
+    "order_rejected": {
+      "description": "La API rechaza una orden de entrada o de salida y no la guarda: POST /inbound-orders o POST /outbound-orders responden 404 (SKU o almacén inexistente, o sin stock en ese almacén), 409 (stock insuficiente en una salida) o 422 (datos inválidos).",
+      "x-group": "oportunidad identificada",
+      "x-category": "negocio/inventario",
+      "x-decision": "Corregir lo que confunde a los operadores (formularios, datos) y reponer antes el stock de los SKUs donde más salidas no se pueden servir (Ana, Miguel).",
+      "x-pii": "No contiene datos personales. El usuario va en el envelope como userId (id interno). Los datos del producto y del almacén pueden ir en null cuando el rechazo se debe a que no existen.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "order_rejected"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "warehouse",
+            "client_id",
+            "product_id",
+            "product_category",
+            "quantity",
+            "order_type",
+            "reason",
+            "status_code"
+          ],
+          "properties": {
+            "warehouse": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/warehouse"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "client_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/client_id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "product_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/product_id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "product_category": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/product_category"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "quantity": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Unidades que se intentaron mover; null si el valor enviado ni siquiera era un número."
+            },
+            "order_type": {
+              "type": "string",
+              "enum": [
+                "inbound",
+                "outbound"
+              ],
+              "description": "Tipo de orden rechazada: entrada o salida."
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "sku_not_found",
+                "warehouse_not_found",
+                "no_stock_row",
+                "insufficient_stock",
+                "invalid_data"
+              ],
+              "description": "Motivo del rechazo."
+            },
+            "status_code": {
+              "type": "integer",
+              "enum": [
+                404,
+                409,
+                422
+              ],
+              "description": "Código de estado HTTP con el que la API respondió."
+            },
+            "available_quantity": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Stock disponible en ese momento. Solo en el 409 (stock insuficiente)."
+            }
+          },
+          "if": {
+            "properties": {
+              "status_code": {
+                "const": 409
+              }
+            },
+            "required": [
+              "status_code"
+            ]
+          },
+          "then": {
+            "required": [
+              "available_quantity"
+            ]
+          }
+        }
+      }
+    },
+    "login_succeeded": {
+      "description": "Un usuario inicia sesión correctamente: POST /auth/login valida las credenciales y emite el token que se guarda en la cookie de sesión.",
+      "x-group": "oportunidad identificada",
+      "x-category": "autenticación",
+      "x-decision": "Detectar qué clientes casi no usan el backoffice y elegir ventanas de mantenimiento que no coincidan con las horas de más uso (Miguel, equipo técnico).",
+      "x-pii": "No contiene datos personales. El usuario va en el envelope como userId (id interno). Nunca se guarda la contraseña.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "type": "integer",
+          "description": "Usuario que inició sesión (id interno). Aquí nunca es null."
+        },
+        "event_type": {
+          "const": "login_succeeded"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "client_id"
+          ],
+          "properties": {
+            "client_id": {
+              "$ref": "#/definitions/client_id"
+            }
+          }
+        }
+      }
+    },
+    "login_failed": {
+      "description": "Un intento de acceso no se completa: POST /auth/login responde 401 (credenciales incorrectas) o la API no está disponible (error de red o 5xx).",
+      "x-group": "oportunidad identificada",
+      "x-category": "autenticación",
+      "x-decision": "Activar un límite de intentos o un bloqueo temporal (hoy no existe) y avisar a quien tiene problemas para entrar (equipo técnico, seguridad).",
+      "x-pii": "Sensible. El usuario escrito y la IP pueden ser datos personales: se guardan solo como huella SHA-256 con sal (username_hash, ip_hash), nunca como valor, para poder agrupar intentos repetidos. Nunca se guarda la contraseña. userId va en null porque el usuario puede no existir.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Identificador de sesión anónima previa al login (aún no hay sesión autenticada)."
+        },
+        "userId": {
+          "type": "null",
+          "description": "Siempre null: el intento no está asociado a un usuario identificado."
+        },
+        "event_type": {
+          "const": "login_failed"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reason",
+            "username_hash"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string",
+              "enum": [
+                "invalid_credentials",
+                "network_error"
+              ],
+              "description": "Motivo del fallo: invalid_credentials (401) o network_error (la API no responde o falla). No se distingue usuario inexistente de contraseña errónea para no revelar qué usuarios existen. Una sesión caducada es session_expired."
+            },
+            "username_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Huella SHA-256 con sal del usuario escrito (64 caracteres hexadecimales). Nunca el valor original."
+            },
+            "ip_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Huella SHA-256 con sal de la IP de origen. Opcional."
+            }
+          }
+        }
+      }
+    },
+    "session_expired": {
+      "description": "Una petición llega con una sesión que ya no es válida: la API responde 401 y el backoffice redirige a /login.",
+      "x-group": "oportunidad identificada",
+      "x-category": "autenticación",
+      "x-decision": "Ajustar la duración del token o renovarlo automáticamente para que no se pierda trabajo a medias (equipo técnico, Ana).",
+      "x-pii": "No contiene datos personales. El usuario va en el envelope como userId (id interno), que puede ser null si el token no permite identificarlo. La ruta se guarda sin parámetros de URL.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "session_expired"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reason",
+            "path"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string",
+              "enum": [
+                "token_expired",
+                "token_invalid",
+                "cookie_missing"
+              ],
+              "description": "Por qué la sesión dejó de ser válida."
+            },
+            "path": {
+              "$ref": "#/definitions/path"
+            }
+          }
+        }
+      }
+    },
+    "api_latency_recorded": {
+      "description": "El backend mide cuánto tarda en responder cada petición. Un único evento para toda la API: el endpoint va como valor de una propiedad, no como un tipo de evento distinto.",
+      "x-group": "oportunidad identificada",
+      "x-category": "rendimiento",
+      "x-decision": "Decidir qué endpoints optimizar (índices, caché, paginación) y comprobar con datos que una optimización funcionó (equipo técnico, backend).",
+      "x-pii": "No contiene datos personales. La ruta se guarda como plantilla, sin valores ni parámetros de URL. El usuario va en el envelope como userId (id interno, null si no hay sesión).",
+      "x-volume": "Alto: un evento por petición. Decisión: se emite una vez por petición y el almacenamiento lo consolida por minuto y endpoint (cantidad, mediana, percentil 95 y máximo). No se muestrea, para no perder los percentiles altos.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "api_latency_recorded"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "endpoint",
+            "method",
+            "status_code",
+            "duration_ms",
+            "cache"
+          ],
+          "properties": {
+            "endpoint": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^/[^?#]*$",
+              "description": "Ruta del endpoint como plantilla (por ejemplo /inventory/{sku}/stock), no con el valor real, para agrupar todas las peticiones del mismo endpoint y no guardar datos en la URL."
+            },
+            "method": {
+              "type": "string",
+              "enum": [
+                "GET",
+                "POST",
+                "PATCH",
+                "PUT",
+                "DELETE"
+              ],
+              "description": "Método HTTP de la petición."
+            },
+            "status_code": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 599,
+              "description": "Código de estado HTTP de la respuesta."
+            },
+            "duration_ms": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Tiempo que tardó el backend en responder, en milisegundos, desde que entra la petición hasta que sale la respuesta."
+            },
+            "cache": {
+              "type": "string",
+              "enum": [
+                "hit",
+                "miss",
+                "none"
+              ],
+              "description": "hit si la respuesta salió de la caché, miss si se calculó y se guardó, none si el endpoint no usa caché. Sirve para comparar el efecto de la caché."
+            },
+            "client_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/client_id"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Marca del usuario; null si la petición no está autenticada (por ejemplo, el login)."
+            }
+          }
+        }
+      }
+    },
+    "api_error_recorded": {
+      "description": "El backend responde con un error 4xx o 5xx en cualquier endpoint, salvo los rechazos de negocio de las órdenes (404, 409 y 422 en `POST /inbound-orders` y `POST /outbound-orders`), que se capturan solo como `order_rejected`.",
+      "x-group": "oportunidad identificada",
+      "x-category": "errores",
+      "x-decision": "Arreglar primero los 5xx (averías nuestras) y revisar los endpoints donde los usuarios chocan más con 4xx (equipo técnico, backend).",
+      "x-pii": "No contiene datos personales. La ruta se guarda como plantilla, sin valores ni parámetros de URL. El usuario va en el envelope como userId (id interno, null si no hay sesión).",
+      "x-volume": "Medio-bajo: solo las respuestas 4xx y 5xx, no cada petición.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "api_error_recorded"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "$comment": "Los rechazos de negocio de las órdenes ya son order_rejected: no se duplican aquí.",
+              "if": {
+                "properties": {
+                  "endpoint": {
+                    "enum": [
+                      "/inbound-orders",
+                      "/outbound-orders"
+                    ]
+                  }
+                },
+                "required": [
+                  "endpoint"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "status_code": {
+                    "not": {
+                      "enum": [
+                        404,
+                        409,
+                        422
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "$comment": "El 409 de PATCH /inventory/{sku}/stock ya es direct_stock_edit_rejected.",
+              "if": {
+                "properties": {
+                  "endpoint": {
+                    "const": "/inventory/{sku}/stock"
+                  },
+                  "method": {
+                    "const": "PATCH"
+                  }
+                },
+                "required": [
+                  "endpoint",
+                  "method"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "status_code": {
+                    "not": {
+                      "const": 409
+                    }
+                  }
+                }
+              }
+            }
+          ],
+          "required": [
+            "endpoint",
+            "method",
+            "status_code",
+            "duration_ms"
+          ],
+          "properties": {
+            "endpoint": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^/[^?#]*$",
+              "description": "Ruta del endpoint como plantilla (por ejemplo /inventory/{sku}/stock), no con el valor real, para agrupar todas las peticiones del mismo endpoint y no guardar datos en la URL."
+            },
+            "method": {
+              "type": "string",
+              "enum": [
+                "GET",
+                "POST",
+                "PATCH",
+                "PUT",
+                "DELETE"
+              ],
+              "description": "Método HTTP de la petición."
+            },
+            "status_code": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599,
+              "not": {
+                "const": 401
+              },
+              "description": "Código de estado HTTP de error (4xx o 5xx). Nunca 401: los 401 son login_failed (en el login) o session_expired (en el resto)."
+            },
+            "duration_ms": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Tiempo que tardó el backend en responder, en milisegundos, desde que entra la petición hasta que sale la respuesta."
+            },
+            "client_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/client_id"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Marca del usuario; null si la petición no está autenticada (por ejemplo, el login)."
+            }
+          }
+        }
+      }
+    },
+    "frontend_error_captured": {
+      "description": "Una excepción no controlada ocurre en el navegador del usuario. Se captura con un listener global (errores no capturados y promesas rechazadas), con el límite de errores de React o con un proveedor externo. Solo errores, no todo lo que se escribe en la consola.",
+      "x-group": "oportunidad identificada",
+      "x-category": "errores",
+      "x-decision": "Priorizar los errores repetidos (bugs de la aplicación) frente a los puntuales (fallos temporales de red) y mejorar la calidad del producto (equipo técnico, frontend).",
+      "x-pii": "Sensible por contenido. Los mensajes y trazas pueden incluir valores de la URL o del usuario: se quitan los parámetros de URL, el mensaje se recorta y no se envía la traza completa. No se guarda IP, nombre ni correo, y del navegador solo su nombre y versión mayor. El usuario va en el envelope como userId (id interno).",
+      "x-volume": "Variable: un error repetido en bucle puede generar muchos eventos. Decisión: el navegador envía como máximo un evento por huella cada 60 segundos y 20 eventos por sesión; el resto se descarta en el cliente.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId",
+          "description": "Usuario que sufrió el error (id interno); null si el error ocurre antes de iniciar sesión."
+        },
+        "event_type": {
+          "const": "frontend_error_captured"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "error_name",
+            "message",
+            "fingerprint",
+            "path"
+          ],
+          "properties": {
+            "error_name": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Tipo del error (por ejemplo TypeError, ReferenceError, ChunkLoadError)."
+            },
+            "message": {
+              "type": "string",
+              "maxLength": 300,
+              "description": "Mensaje del error, recortado a 300 caracteres y sin parámetros de URL ni valores de formularios, que pueden contener datos personales."
+            },
+            "fingerprint": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{16,64}$",
+              "description": "Huella del error (hash del tipo, el mensaje normalizado y la primera línea de la traza) para agrupar los repetidos y priorizar por repetición. No se envía la traza completa."
+            },
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "client_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/client_id"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Marca del usuario; null si el error ocurre sin sesión. Conviene rellenarlo en el servidor desde la sesión al recibir el evento, no confiar en el que envía el navegador."
+            },
+            "browser": {
+              "type": "string",
+              "maxLength": 50,
+              "pattern": "^[A-Za-z ]+ \\d+$",
+              "description": "Nombre del navegador y su versión mayor (por ejemplo Chrome 131). No se guarda el texto completo del user agent, que permite reconocer a una persona."
+            }
+          }
+        }
+      }
+    },
+    "page_load_recorded": {
+      "description": "El navegador mide la carga de una página con las Web Vitals. Un evento por métrica.",
+      "x-group": "oportunidad identificada",
+      "x-category": "rendimiento",
+      "x-decision": "Decidir qué sección optimizar primero (dividir código, usar caché, reducir librerías) con lo que el usuario vive de verdad (equipo técnico, frontend).",
+      "x-pii": "No contiene datos personales. La ruta se guarda sin parámetros de URL.",
+      "x-volume": "Bajo: como máximo cinco eventos por carga completa de página.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "page_load_recorded"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "metric",
+            "value"
+          ],
+          "properties": {
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "metric": {
+              "type": "string",
+              "enum": [
+                "TTFB",
+                "FCP",
+                "LCP",
+                "CLS",
+                "INP"
+              ],
+              "description": "Nombre de la Web Vital."
+            },
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Valor de la métrica: milisegundos, salvo CLS, que es una puntuación sin unidad."
+            },
+            "client_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/client_id"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Marca del usuario; null si la página se cargó sin sesión (el login)."
+            }
+          }
+        }
+      }
+    },
+    "page_viewed": {
+      "description": "Un usuario autenticado abre una sección del backoffice.",
+      "x-group": "oportunidad identificada",
+      "x-category": "navegación",
+      "x-decision": "Priorizar mejoras, formación y soporte en las secciones más usadas y revisar las que casi nadie abre (Ana, equipo técnico).",
+      "x-pii": "No contiene datos personales. La ruta se guarda sin parámetros de URL. El usuario va en el envelope como userId (id interno).",
+      "x-volume": "Bajo: un evento por navegación entre secciones.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eventId",
+        "timestamp",
+        "sessionId",
+        "userId",
+        "event_type",
+        "schemaVersion",
+        "requestId",
+        "properties"
+      ],
+      "properties": {
+        "eventId": {
+          "$ref": "#/definitions/eventId"
+        },
+        "timestamp": {
+          "$ref": "#/definitions/timestamp"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/sessionId"
+        },
+        "userId": {
+          "$ref": "#/definitions/userId"
+        },
+        "event_type": {
+          "const": "page_viewed"
+        },
+        "schemaVersion": {
+          "$ref": "#/definitions/schemaVersion"
+        },
+        "requestId": {
+          "$ref": "#/definitions/requestId"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "section",
+            "client_id"
+          ],
+          "properties": {
+            "path": {
+              "$ref": "#/definitions/path"
+            },
+            "section": {
+              "type": "string",
+              "maxLength": 50,
+              "pattern": "^[a-z0-9_]+$",
+              "description": "Código de la sección (summary, inventory, shipments)."
+            },
+            "client_id": {
+              "$ref": "#/definitions/client_id"
+            }
+          }
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/definitions/inbound_order_created"
+    },
+    {
+      "$ref": "#/definitions/outbound_order_created"
+    },
+    {
+      "$ref": "#/definitions/stock_threshold_triggered"
+    },
+    {
+      "$ref": "#/definitions/direct_stock_edit_rejected"
+    },
+    {
+      "$ref": "#/definitions/inventory_discrepancy_detected"
+    },
+    {
+      "$ref": "#/definitions/inventory_count_registered"
+    },
+    {
+      "$ref": "#/definitions/order_rejected"
+    },
+    {
+      "$ref": "#/definitions/login_succeeded"
+    },
+    {
+      "$ref": "#/definitions/login_failed"
+    },
+    {
+      "$ref": "#/definitions/session_expired"
+    },
+    {
+      "$ref": "#/definitions/api_latency_recorded"
+    },
+    {
+      "$ref": "#/definitions/api_error_recorded"
+    },
+    {
+      "$ref": "#/definitions/frontend_error_captured"
+    },
+    {
+      "$ref": "#/definitions/page_load_recorded"
+    },
+    {
+      "$ref": "#/definitions/page_viewed"
+    }
+  ]
+}

@@ -1,8 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
-import { login } from "@/app/actions/auth";
+import { useActionState, useEffect } from "react";
+import { login, LoginState } from "@/app/actions/auth";
+import { track } from "@/services/telemetry";
 
+/** Motivos de `session_expired` que admite el esquema. */
+const REASONS = ["token_expired", "token_invalid", "cookie_missing"];
 
 /**
  * Formulario de inicio de sesión.
@@ -10,10 +13,34 @@ import { login } from "@/app/actions/auth";
  * Es un Client Component porque usa `useActionState`: envía los campos a la
  * Server Action `login`, deshabilita el botón mientras se envía y muestra el
  * error devuelto, conservando el usuario escrito.
+ *
+ * Registra `login_failed` y, si se llega aquí con la sesión cortada, `session_expired`.
  */
 export default function LoginForm() {
+    const [state, formAction, pending] = useActionState(
+        async( prev: LoginState | undefined, formData: FormData) => {
+            const next = await login(prev, formData);
+            if (next?.reason) {
+                track("login_failed", {
+                    reason: next.reason,
+                    username_hash: next.usernameHash
+                })
+            } return next;
+        }, undefined,
+    );
 
-    const [state, formAction, pending] = useActionState(login, undefined);
+    useEffect(() => {
+        const reason = new
+        URLSearchParams(window.location.search).get("reason");
+        const hadSession = localStorage.getItem("lastLogin") !== null;
+        localStorage.removeItem("lastLogin");
+
+        if (!hadSession || !reason || !REASONS.includes(reason)) return;
+        track("session_expired", {
+            reason,
+            path: localStorage.getItem("lastPath") ?? "/",
+        });
+    }, []);
 
     return (
         <form
