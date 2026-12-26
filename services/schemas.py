@@ -162,11 +162,6 @@ class TelemetryEvent(BaseModel):
     schemaVersion: str
     properties: dict[str, Any]
     
-
-class TelemetryBatch(BaseModel):
-    """Lote de eventos que envía el front (`POST /telemetry/events`).
-
-    Attributes:
-        events: Eventos del lote; si uno no es válido, se rechaza el lote entero.
-    """
-    events: list[TelemetryEvent]
+class LaxBatch(BaseModel):
+    """Envelope laxo: cada evento se valida por separado."""
+    events: list[Any]

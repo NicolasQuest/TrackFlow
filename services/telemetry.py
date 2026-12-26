@@ -1,11 +1,14 @@
-"""Recepción de eventos de telemetría (stub: valida, filtra y responde, no guarda nada)."""
+"""Recepción de eventos de telemetría: valida, filtra y guarda."""
 
 import logging
 import os
 
 from fastapi import APIRouter
-
-from schemas import TelemetryBatch, TelemetryEvent
+from pydantic import ValidationError
+from sqlalchemy.dialects.postgresql import insert
+from db import telemetry_engine
+from models import TelemetryEventRow
+from schemas import TelemetryEvent, LaxBatch
 
 TELEMETRY_ENDPOINT = os.getenv("TELEMETRY_ENDPOINT", "http://localhost:8000/telemetry/events")
 
@@ -13,6 +16,7 @@ logger = logging.getLogger("api.telemetry")
 router = APIRouter(prefix="/telemetry", tags=["telemetry"])
 
 STOCK = {"warehouse", "client_id", "product_id", "product_category", "quantity"}
+SERVICE = "backoffice"
 
 # Propiedades que admite cada evento del front. Es la misma lista que `ALLOWED` en
 # `uis/backoffice/services/guardrail.ts`: si cambia una, cambia la otra.
@@ -54,19 +58,40 @@ def filter_event(event: TelemetryEvent) -> TelemetryEvent | None:
     return event.model_copy(update={"properties": properties})
 
 
+def to_row(event: TelemetryEvent) -> dict:
+    return {
+        "id": event.eventId,
+        "timestamp": event.timestamp,
+        "event_type": event.event_type,
+        "service": SERVICE,
+        "session_id": event.sessionId,
+        "request_id": event.requestId,
+        "user_id": event.userId,
+        "tags": event.properties,
+    }
+
 @router.post("/events")
-def receive_events(batch: TelemetryBatch):
-    """Filtra los eventos del lote, registra en el log los admitidos y devuelve cuántos son."""
-    event = []
-    for e in batch.events:
-        safe = filter_event(e)
+def receive_events(batch: LaxBatch):
+    """Valida evento a evento e inserta los válidos en una sola operación."""
+    rows = []
+
+    for raw in batch.events:
+        try:
+            event = TelemetryEvent.model_validate(raw)
+        except ValidationError:
+            continue
+        safe = filter_event(event)
         if safe:
-            event.append(safe.event_type)
+            rows.append(to_row(safe))
 
-    quantity = len(event)
-    discarded = len(batch.events) - quantity
+    stored = 0
 
-    logger.info("%d eventos recibidos: %s", quantity, event)
-    if discarded:
-        logger.warning("%d eventos no permitidos descartados", discarded)
-    return {"received": quantity}
+    if rows:
+        statement = insert(TelemetryEventRow).values(rows).on_conflict_do_nothing(index_elements=["id"])
+        with telemetry_engine.begin() as conn:
+            stored = conn.execute(statement).rowcount
+
+    received = len(batch.events)
+    rejected = received - stored
+    logger.info("Telemetría: received=%d stored=%d rejected=%d", received, stored, rejected)
+    return {"received": received, "stored": stored, "rejected": rejected}
