@@ -59,6 +59,7 @@ def filter_event(event: TelemetryEvent) -> TelemetryEvent | None:
 
 
 def to_row(event: TelemetryEvent) -> dict:
+    """Traduce un evento validado a una fila de `telemetry_events`."""
     return {
         "id": event.eventId,
         "timestamp": event.timestamp,
