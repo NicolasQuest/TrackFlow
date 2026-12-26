@@ -674,3 +674,41 @@ Esta tabla es una **propuesta técnica**: la decisión final corresponde al resp
 | Eventos de inventario (órdenes, umbrales, conteos, discrepancias, rechazos) | 2 años | Alimentan el análisis de negocio y la auditoría de trazabilidad |
 
 Al vencer el plazo, los eventos se borran. Los consolidados que no contienen `userId` ni huellas pueden conservarse más tiempo.
+
+## Fase 4 — Almacenamiento
+
+`POST /telemetry/events` (`services/telemetry.py`) guarda los eventos en la tabla `telemetry_events` de Supabase. El script de la tabla y sus índices está en [`telemetry_events.sql`](telemetry_events.sql). La URL del endpoint y el frontend no cambian.
+
+### 4.1 Conexión
+
+La telemetría usa su propia conexión (`SUPABASE_DB_URL`, Session pooler). El resto del backend sigue en el Postgres local (`DATABASE_URL`). El modelo `TelemetryEventRow` usa una base aparte (`TelemetryBase`) para que `create_all` no cree la tabla en local.
+
+### 4.2 Mapeo del envelope a la tabla
+
+| Columna | Origen | Tipo |
+|---|---|---|
+| `id` | `eventId` | `uuid` (clave primaria) |
+| `timestamp` | `timestamp` | `timestamptz` |
+| `event_type` | `event_type` | `text` |
+| `service` | fijo: `backoffice` | `text` |
+| `session_id` | `sessionId` | `text` |
+| `request_id` | `requestId` | `text` |
+| `user_id` | `userId` | `integer`, admite `null` |
+| `tags` | `properties` filtradas por el allowlist | `jsonb` |
+
+`schemaVersion` se valida pero no se guarda. El mapeo se dedujo del envelope (apartado 2.1).
+
+Índices: `timestamp`, `event_type` y GIN sobre `tags` (búsquedas con `@>`).
+
+### 4.3 Comportamiento del endpoint
+
+- Acepta `{"events": [...]}` y valida cada elemento con `TelemetryEvent`, sin modificar el modelo. Un evento inválido no cancela el lote.
+- Un `event_type` fuera del allowlist se rechaza; las propiedades no permitidas se descartan y el evento se guarda.
+- Los eventos válidos se insertan en una sola operación. Un `eventId` ya guardado se omite.
+- Responde `200` con `{"received", "stored", "rejected"}`; `rejected` es `received - stored`, así que incluye los repetidos.
+
+### 4.4 Límites actuales
+
+- El backend no valida contra `event-schemas.json`: comprueba el envelope y el allowlist, no los tipos ni valores de cada propiedad.
+- Los plazos de conservación (3.4) siguen siendo una propuesta: no hay borrado implementado.
+- El consolidado por minuto de `api_latency_recorded` no está implementado.
