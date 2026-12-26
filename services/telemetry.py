@@ -87,9 +87,14 @@ def receive_events(batch: LaxBatch):
     stored = 0
 
     if rows:
-        statement = insert(TelemetryEventRow).values(rows).on_conflict_do_nothing(index_elements=["id"])
+        statement = (
+            insert(TelemetryEventRow)
+            .values(rows)
+            .on_conflict_do_nothing(index_elements=["id"])
+            .returning(TelemetryEventRow.id)
+        )
         with telemetry_engine.begin() as conn:
-            stored = conn.execute(statement).rowcount
+            stored = len(conn.execute(statement).fetchall())
 
     received = len(batch.events)
     rejected = received - stored
