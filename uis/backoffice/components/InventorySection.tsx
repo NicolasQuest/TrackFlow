@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Card from "@/components/Card";
+import StockEditForm from "@/components/StockEditForm";
 import type { InventoryItem } from "@/lib/models";
 
 /** Clases del desplegable del filtro (las mismas que los controles de Envíos). */
@@ -87,6 +88,7 @@ export default function InventorySection({ data }: InventorySectionProps) {
                   <th scope="col" className="py-2 pr-4 font-medium">Almacén</th>
                   <th scope="col" className="py-2 pr-4 text-right font-medium">Cantidad</th>
                   <th scope="col" className="py-2 text-right font-medium">Mínimo</th>
+                  <th scope="col" className="py-2 pl-4 text-right font-medium">Editar stock</th>
                 </tr>
               </thead>
               <tbody>
@@ -116,6 +118,9 @@ export default function InventorySection({ data }: InventorySectionProps) {
                         </span>
                       </td>
                       <td className="py-3 text-right">{item.minStock}</td>
+                      <td className="py-3 pl-4">
+                        <StockEditForm item={item} />
+                      </td>
                     </tr>
                   );
                 })}
