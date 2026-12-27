@@ -2,10 +2,13 @@
 
 import logging
 import os
+import time
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
 from sqlalchemy.dialects.postgresql import insert
+from telemetry.analysis import events_per_day, error_rate_by_type, auth_failure_rate, page_load_by_metric
+from datetime import datetime, timedelta, timezone
 from db import telemetry_engine
 from models import TelemetryEventRow
 from schemas import TelemetryEvent, LaxBatch
@@ -101,3 +104,37 @@ def receive_events(batch: LaxBatch):
     rejected = received - stored
     logger.info("Telemetría: received=%d stored=%d rejected=%d", received, stored, rejected)
     return {"received": received, "stored": stored, "rejected": rejected}
+
+CACHE_TTL = 60
+report_cache: dict = {}
+
+def to_utc(value: datetime) -> datetime:
+    """Convierte la fecha a UTC; si no trae zona, se asume UTC."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+@router.get("/report")
+def get_report(start_date: datetime | None = None, end_date: datetime | None = None):
+    """Devuelve las métricas técnicas del periodo, con caché de 60 segundos."""
+    key = (start_date, end_date)
+    cached = report_cache.get(key)
+    if cached and time.monotonic() - cached[0] < CACHE_TTL:
+        return cached[1]
+
+    end = to_utc(end_date) if end_date else datetime.now(timezone.utc)
+    start = to_utc(start_date) if start_date else end - timedelta(days=7)
+    if start >= end:
+        raise HTTPException(status_code=400, detail="start_date debe ser anterior a end_date")
+
+    report = {
+        "period": {"from": start.isoformat(), "to": end.isoformat()},
+        "metrics": {
+            "events_per_day": events_per_day(start, end),
+            "error_rate_by_type": error_rate_by_type(start, end),
+            "auth_failure_rate": auth_failure_rate(start, end),
+            "page_load_by_metric": page_load_by_metric(start, end),
+        },
+    }
+    report_cache[key] = (time.monotonic(), report)
+    return report

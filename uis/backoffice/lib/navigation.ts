@@ -8,6 +8,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Resumen" },
   { href: "/inventory", label: "Inventario" },
   { href: "/shipments", label: "Envíos" },
+  { href: "/telemetry", label: "Telemetría" },
   { href: "#returns", label: "Devoluciones" },
   { href: "#carriers", label: "Transportistas" },
 ];

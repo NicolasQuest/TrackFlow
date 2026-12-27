@@ -677,7 +677,7 @@ Al vencer el plazo, los eventos se borran. Los consolidados que no contienen `us
 
 ## Fase 4 — Almacenamiento
 
-`POST /telemetry/events` (`services/telemetry.py`) guarda los eventos en la tabla `telemetry_events` de Supabase. El script de la tabla y sus índices está en [`telemetry_events.sql`](telemetry_events.sql). La URL del endpoint y el frontend no cambian.
+`POST /telemetry/events` (`services/telemetry/router.py`) guarda los eventos en la tabla `telemetry_events` de Supabase. El script de la tabla y sus índices está en [`telemetry_events.sql`](telemetry_events.sql). La URL del endpoint y el frontend no cambian.
 
 ### 4.1 Conexión
 

@@ -25,7 +25,7 @@ from helpers import (
 )
 from models import Carrier, OrderStatus, Shipment, Service, Brand, StockLevel, Product, Warehouse, User, InboundOrder, OutboundOrder, InventoryCount
 from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse, InventoryItem, WarehouseItem, InboundOrderCreate, InboundOrderResponse, OutboundOrderCreate, OutboundOrderResponse, InventoryCountResponse, InventoryCountCreate, StockEditRequest
-from telemetry import router as telemetry_router
+from telemetry.router import router as telemetry_router
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 

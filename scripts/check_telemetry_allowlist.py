@@ -1,6 +1,6 @@
 """Comprueba que las listas blancas de telemetría cumplen el contrato.
 
-Compara `ALLOWED` del front (`guardrail.ts`) y del back (`telemetry.py`) con
+Compara `ALLOWED` del front (`guardrail.ts`) y del back (`telemetry/router.py`) con
 `docs/telemetry/event-schemas.json`. Termina con código 1 si algo no cuadra.
 
 Uso, desde cualquier carpeta: python3 scripts/check_telemetry_allowlist.py
@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = ROOT / "docs/telemetry/event-schemas.json"
 FRONT = ROOT / "uis/backoffice/services/guardrail.ts"
-BACK = ROOT / "services/telemetry.py"
+BACK = ROOT / "services/telemetry/router.py"
 
 # Los mide el backend: el front no los envía
 BACKEND_ONLY = {"api_latency_recorded", "api_error_recorded"}

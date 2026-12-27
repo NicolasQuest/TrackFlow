@@ -163,3 +163,17 @@ export type TelemetryEvent = {
 
 /** Datos de la sesión que usa la telemetría. */
 export type SessionInfo = { sessionId: string; userId: number; clientId: number};
+
+/**
+ * Informe de `GET /telemetry/report`, con las claves ya en `camelCase`
+ * (las convierte `apiGet`). Las tasas van de 0 a 1.
+ */
+export type TelemetryReportData = {
+  period: { from: string; to: string };
+  metrics: {
+    eventsPerDay: { date: string; count: number }[];
+    errorRateByType: { date: string; eventType: string; errors: number; total: number; errorRate: number }[];
+    authFailureRate: { date: string; failed: number; attempts: number; failureRate: number }[];
+    pageLoadByMetric: { date: string; metric: string; avgValue: number; samples: number }[];
+  };
+};

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import type { KpisResponse, WeeklyPoint, ShipmentsResponse, InventoryItem, WarehouseItem, OrderInput, OrderResponse, OutboundOrderResponse, CountInput, InventoryCountResponse, ApiResult } from "./models";
+import type { KpisResponse, WeeklyPoint, ShipmentsResponse, InventoryItem, WarehouseItem, OrderInput, OrderResponse, OutboundOrderResponse, CountInput, InventoryCountResponse, ApiResult, TelemetryReportData } from "./models";
 import { SESSION_COOKIE } from "./session";
 import { cookies } from "next/headers";
 
@@ -190,3 +190,12 @@ export const createInventoryCount = ({ sku, warehouse, countedQuantity }: CountI
  */
 export const editStock = (sku: string, warehouse: string, quantity: number) =>
     apiPost<never>(`/inventory/${encodeURIComponent(sku)}/stock`, { warehouse, quantity }, "PATCH");
+
+
+/**
+ * Pide a la API el informe técnico de telemetría (`GET /telemetry/report`).
+ *
+ * @returns El periodo y las métricas de los últimos 7 días.
+ */
+export const fetchTelemetryReport = () =>
+    apiGet<TelemetryReportData>("/telemetry/report")
