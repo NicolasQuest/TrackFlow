@@ -712,3 +712,20 @@ La telemetría usa su propia conexión (`SUPABASE_DB_URL`, Session pooler). El r
 - El backend no valida contra `event-schemas.json`: comprueba el envelope y el allowlist, no los tipos ni valores de cada propiedad.
 - Los plazos de conservación (3.4) siguen siendo una propuesta: no hay borrado implementado.
 - El consolidado por minuto de `api_latency_recorded` no está implementado.
+
+## Fase 5 — Informe técnico
+
+`GET /telemetry/report?start_date=&end_date=` (ISO 8601, UTC; por defecto, últimos 7 días; inicio inclusivo, fin exclusivo).
+
+Cálculo en `services/telemetry/analysis.py` con Pandas; endpoint en `services/telemetry/router.py`.
+
+| Métrica | Agrupación |
+|---|---|
+| `events_per_day` | día |
+| `error_rate_by_type` | día y tipo de error |
+| `auth_failure_rate` | día |
+| `page_load_by_metric` | día y métrica |
+
+Caché en memoria de 60 s por `(start_date, end_date)`. Dashboard en `/telemetry` del backoffice.
+
+Límites: endpoint sin autenticación; caché local a cada proceso.
