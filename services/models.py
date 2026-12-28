@@ -1,11 +1,13 @@
-from sqlalchemy import String, ForeignKey, DateTime, Numeric, UniqueConstraint, CheckConstraint
+import uuid
+from sqlalchemy import String, ForeignKey, DateTime, Numeric, UniqueConstraint, CheckConstraint, Column, Index, Text, Integer
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
 from decimal import Decimal
 import enum
 
-from db import Base
+from db import Base, TelemetryBase
 
 class OrderStatus(enum.Enum):
     PENDING = "pendiente"
@@ -136,3 +138,20 @@ class InventoryCount(Base):
     counted_quantity: Mapped[int] = mapped_column()
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+class TelemetryEventRow(TelemetryBase):
+    __tablename__ = "telemetry_events"
+    __table_args__ = (
+        Index("idx_telemetry_events_timestamp", "timestamp"),
+        Index("idx_telemetry_events_event_type", "event_type"),
+        Index("idx_telemetry_events_tags", "tags", postgresql_using="gin"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    event_type = Column(Text, nullable=False)
+    service = Column(Text, nullable=False)
+    timestamp = Column(DateTime(timezone=True), nullable=False)
+    session_id = Column(Text, nullable=False)
+    request_id = Column(Text, nullable=False)
+    user_id = Column(Integer)
+    tags = Column(JSONB, nullable=False, default=dict)
