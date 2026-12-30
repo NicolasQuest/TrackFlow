@@ -32,6 +32,7 @@ services:
       - type: bind
         source: ./data
         target: /app/data
+      - prefect_data:/root/.prefect
   db:
     image: postgres:16
     ports:
@@ -48,6 +49,7 @@ services:
 
 volumes:
   db_data:
+  prefect_data:
 
 networks:
   trackflow-network:

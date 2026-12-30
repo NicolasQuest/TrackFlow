@@ -1,13 +1,20 @@
 from datetime import date, datetime, timezone, timedelta
+from functools import lru_cache
 import hashlib
 from uuid import UUID
 import pandas as pd
 from prefect import task, flow
-from db import telemetry_engine, engine
+from prefect.blocks.system import Secret
 from models import TelemetryEventRow, WeeklyPerformanceRow, PipelineRunRow, InboundOrder, OutboundOrder, InventoryCount
-from sqlalchemy import select, update, func
+from sqlalchemy import create_engine, select, update, func
 from sqlalchemy.dialects.postgresql import insert
 from data.process.weekly_performance import build_weekly_performance 
+
+# Lee la conexión del block la primera vez que se usa, no al importar: así la API arranca
+# aunque falte el block. lru_cache reutiliza el mismo engine en las siguientes llamadas.
+@lru_cache
+def get_engine(block_name):
+    return create_engine(Secret.load(block_name).get(), pool_pre_ping=True)
 
 EVENT_TYPES = [
     'inbound_order_created',
@@ -35,7 +42,7 @@ def extract_inventory_events(start: datetime, end: datetime) -> pd.DataFrame:
                     TelemetryEventRow.timestamp >= start,
                     TelemetryEventRow.timestamp < end,
                 )
-    with telemetry_engine.connect() as conn:
+    with get_engine('trackflow-supabase-db').connect() as conn:
         return pd.read_sql(query, conn)
 
 # La clave de caché son los id de los eventos: con los mismos eventos se reutiliza el resultado
@@ -75,7 +82,7 @@ def load_weekly_performance(transformed_events, run_id):
             }
         )
     )
-    with telemetry_engine.begin() as conn:
+    with get_engine('trackflow-supabase-db').begin() as conn:
         old_rows = conn.execute(select(WeeklyPerformanceRow)).mappings().all()
         changes = find_changes(old_rows, rows)
         conn.execute(statement)
@@ -114,7 +121,7 @@ def start_run():
         .returning(PipelineRunRow.run_id)
     )
 
-    with telemetry_engine.begin() as conn:
+    with get_engine('trackflow-supabase-db').begin() as conn:
         conn.execute(expire_statement)
         result = conn.execute(statement).scalar_one()
     return result
@@ -128,7 +135,7 @@ def finish_run(run_id, status, records_processed, error_message = None, events_m
         events_missing = events_missing
     )
 
-    with telemetry_engine.begin() as conn:
+    with get_engine('trackflow-supabase-db').begin() as conn:
         conn.execute(statement)
 
 # 3 reintentos por si falla la conexión al Postgres local. Es un paso opcional: si aun así
@@ -152,7 +159,7 @@ def count_missing_events(start, end, events):
         InventoryCount.counted_quantity != InventoryCount.expected_quantity
     )
 
-    with engine.connect() as conn:
+    with get_engine('trackflow-orders-db').connect() as conn:
         inbound = conn.execute(inbound_order_created).scalar_one()
         outbound = conn.execute(outbound_orders_created).scalar_one()
         discrepancy = conn.execute(inventory_discrepancy_detected).scalar_one()
@@ -189,7 +196,7 @@ def weekly_warehouse_client_performance_flow(week_start: date | None = None, run
 
 def get_latest_run():
     query = select(PipelineRunRow).order_by(PipelineRunRow.started_at.desc()).limit(1)
-    with telemetry_engine.connect() as conn:
+    with get_engine('trackflow-supabase-db').connect() as conn:
         return conn.execute(query).mappings().first()
 
 def get_weekly_performance(week_start = None):
@@ -198,7 +205,7 @@ def get_weekly_performance(week_start = None):
         query = select(WeeklyPerformanceRow).where(WeeklyPerformanceRow.week_start == max_week_start)
     else:  query = select(WeeklyPerformanceRow).where(WeeklyPerformanceRow.week_start == week_start)
 
-    with telemetry_engine.connect() as conn:
+    with get_engine('trackflow-supabase-db').connect() as conn:
         rows = conn.execute(query).mappings().all()
 
     if not rows:

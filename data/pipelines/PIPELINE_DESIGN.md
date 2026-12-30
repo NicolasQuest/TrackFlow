@@ -227,7 +227,7 @@ La función `find_changes` compara los valores guardados con los nuevos antes de
 
 **Flow principal:** `weekly_warehouse_client_performance_flow`. Ejecuta las tasks en orden y registra el inicio y el final de cada corrida en `reporting.pipeline_runs`. Acepta un `week_start` opcional: sin él procesa las 2 últimas semanas cerradas; con él, solo esa semana. Si la fecha no es lunes, se usa el lunes de su semana; si la semana no ha terminado, se rechaza antes de crear la corrida.
 
-**Ejecución:** el flow está en `data/pipelines/pipeline.py` y la lógica de pandas, en `data/process/weekly_performance.py`. Frecuencia prevista: semanal, los lunes a las 05:00 UTC. Para lanzarlo a mano, desde la raíz del repositorio:
+**Ejecución:** el flow está en `data/pipelines/pipeline.py` y la lógica de pandas, en `data/process/weekly_performance.py`. Frecuencia prevista: semanal, los lunes a las 05:00 UTC. Para lanzarlo a mano, desde la raíz del repositorio y con los blocks ya creados (sección 4.2):
 
 ```bash
 docker compose exec -w /app services python data/pipelines/pipeline.py
@@ -252,14 +252,22 @@ docker compose exec -w /app services python data/pipelines/pipeline.py
 
 ### 4.2 Blocks
 
-**Estado: pendiente.** Hoy el código toma las dos conexiones de las variables de entorno del `.env`, que no se sube al repositorio, a través de `services/db.py`. Al desplegar el pipeline en Prefect se moverán a estos blocks:
+El pipeline lee sus dos conexiones de estos blocks:
 
 | Block | Tipo | Qué guarda |
 |---|---|---|
 | `trackflow-supabase-db` | `Secret` | La conexión a Supabase (hoy en `SUPABASE_DB_URL`), para leer `telemetry_events` y escribir en `reporting` |
 | `trackflow-orders-db` | `Secret` | La conexión al Postgres local (hoy en `DATABASE_URL`), solo para contar órdenes y conteos |
 
-Con ellos, el código cargará cada conexión por el nombre de su block, y la contraseña no aparecerá en el repositorio ni en los logs. El horario (lunes a las 05:00 UTC) no es un secreto: se configura en el deployment de Prefect.
+El código carga cada conexión por el nombre de su block, la primera vez que la necesita, así que la contraseña no aparece en el repositorio. Los blocks se crean una vez, y de nuevo si cambia alguna conexión, con un script que toma los valores del `.env`:
+
+```bash
+docker compose exec -w /app services python data/pipelines/setup_blocks.py
+```
+
+Se conservan en el volumen `prefect_data`. El `.env` sigue siendo necesario para el resto de la API y para ese script.
+
+El horario (lunes a las 05:00 UTC) no es un secreto: se configura en el deployment de Prefect.
 
 ## Fase 5 — Integración con la aplicación
 
