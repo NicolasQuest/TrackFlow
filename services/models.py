@@ -1,11 +1,13 @@
-from sqlalchemy import String, ForeignKey, DateTime, Numeric, UniqueConstraint, CheckConstraint
+import uuid
+from sqlalchemy import String, ForeignKey, DateTime, Numeric, UniqueConstraint, CheckConstraint, Column, Index, Text, Integer, Date, text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column
 from datetime import datetime
 from decimal import Decimal
 import enum
 
-from db import Base
+from db import Base, TelemetryBase
 
 class OrderStatus(enum.Enum):
     PENDING = "pendiente"
@@ -136,3 +138,56 @@ class InventoryCount(Base):
     counted_quantity: Mapped[int] = mapped_column()
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+class TelemetryEventRow(TelemetryBase):
+    __tablename__ = "telemetry_events"
+    __table_args__ = (
+        Index("idx_telemetry_events_timestamp", "timestamp"),
+        Index("idx_telemetry_events_event_type", "event_type"),
+        Index("idx_telemetry_events_tags", "tags", postgresql_using="gin"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    event_type = Column(Text, nullable=False)
+    service = Column(Text, nullable=False)
+    timestamp = Column(DateTime(timezone=True), nullable=False)
+    session_id = Column(Text, nullable=False)
+    request_id = Column(Text, nullable=False)
+    user_id = Column(Integer)
+    tags = Column(JSONB, nullable=False, default=dict)
+
+class WeeklyPerformanceRow(TelemetryBase):
+    __tablename__ = "weekly_warehouse_client_performance"
+    __table_args__ = (
+        UniqueConstraint("warehouse", "client_id", "week_start"),
+        {"schema": "reporting"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+    warehouse = Column(Text, nullable=False)
+    client_id = Column(Text, nullable=False)
+    week_start = Column(Date, nullable=False)
+    inbound_units_count = Column(Integer, nullable=False)
+    outbound_orders_count = Column(Integer, nullable=False)
+    stockout_events_count = Column(Integer, nullable=False)
+    discrepancy_events_count = Column(Integer, nullable=False)
+    discrepancy_rate = Column(Numeric, nullable=False)
+    computed_at = Column(DateTime(timezone=True), nullable=False)
+
+class PipelineRunRow(TelemetryBase):
+    __tablename__ = "pipeline_runs"
+    __table_args__ = (
+        # Solo puede haber una corrida en marcha a la vez.
+        Index("one_running_pipeline", "status", unique=True, postgresql_where=text("status = 'running'")),
+        {"schema": "reporting"},
+    )
+
+    run_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    started_at = Column(DateTime(timezone=True), nullable=False)
+    finished_at = Column(DateTime(timezone=True))
+    status = Column(Text, nullable=False)
+    records_processed = Column(Integer, default=0, nullable=False)
+    events_missing = Column(Integer)
+    error_message = Column(Text)
+    changes = Column(JSONB, nullable=False, default=list)

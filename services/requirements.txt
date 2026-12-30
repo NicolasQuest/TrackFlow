@@ -7,3 +7,5 @@ fastapi-cache2
 jinja2
 pyjwt
 pwdlib[argon2]
+pandas
+prefect >=3
