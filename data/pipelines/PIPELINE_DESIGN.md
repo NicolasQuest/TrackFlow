@@ -154,7 +154,13 @@ create table reporting.pipeline_runs (
 create unique index one_running_pipeline
      on reporting.pipeline_runs (status)
      where status = 'running';
+
+-- Sin policies: la clave pública no accede; el pipeline entra como `postgres`.
+alter table reporting.weekly_warehouse_client_performance enable row level security;
+alter table reporting.pipeline_runs enable row level security;
 ```
+
+Este SQL está en `data/pipelines/reporting_schema.sql` y se ejecuta una sola vez en Supabase.
 
 **Endpoints nuevos en `services/reporting/`:**
 
@@ -213,45 +219,59 @@ Ejemplo de `changes`:
 ]
 ```
 
-La carga compara los valores guardados con los nuevos antes del upsert. `changes` es el único campo que se escribe dentro de la transacción de la carga, para que un cambio nunca se publique sin su rastro.
+La función `find_changes` compara los valores guardados con los nuevos antes del upsert; `discrepancy_rate` se compara redondeado a 4 decimales. Una fila que se publica por primera vez no genera cambios. `changes` es el único campo que se escribe dentro de la transacción de la carga, para que un cambio nunca se publique sin su rastro.
 
 ## Fase 4 — Mapeo a Prefect
 
 ### 4.1 Flow, tasks y states
 
-**Flow principal:** `weekly_warehouse_client_performance_flow`. Ejecuta las tasks en orden y registra el inicio y el final de cada corrida en `reporting.pipeline_runs`. Acepta un `week_start` opcional: sin él procesa las 2 últimas semanas cerradas; con él, solo esa semana.
+**Flow principal:** `weekly_warehouse_client_performance_flow`. Ejecuta las tasks en orden y registra el inicio y el final de cada corrida en `reporting.pipeline_runs`. Acepta un `week_start` opcional: sin él procesa las 2 últimas semanas cerradas; con él, solo esa semana. Si la fecha no es lunes, se usa el lunes de su semana; si la semana no ha terminado, se rechaza antes de crear la corrida.
+
+**Ejecución:** el flow está en `data/pipelines/pipeline.py` y la lógica de pandas, en `data/process/weekly_performance.py`. Frecuencia prevista: semanal, los lunes a las 05:00 UTC. Para lanzarlo a mano, desde la raíz del repositorio:
+
+```bash
+docker compose exec -w /app services python data/pipelines/pipeline.py
+```
 
 | Task | Etapa | Qué hace | Reintentos |
 |---|---|---|---|
-| `extract_inventory_events` | Extracción | Lee de `telemetry_events` los 4 eventos de las semanas a procesar | Sí: puede fallar por un corte de red |
-| `count_missing_events` | Control | Compara los eventos leídos con las órdenes y conteos de Postgres. Si esa base no responde, `events_missing` queda nulo y el reporte se publica igual | Sí: puede fallar por un corte de red |
-| `transform_weekly_performance` | Transformación | Limpia, agrupa y calcula los KPIs con pandas | No: con los mismos datos daría el mismo fallo |
-| `load_weekly_performance` | Carga | Hace el upsert y guarda `changes` en una única transacción | Sí: el upsert permite repetirla sin duplicar |
+| `extract_inventory_events` | Extracción | Lee de `telemetry_events` los 4 eventos de las semanas a procesar | 3, cada 10 s: puede fallar por un corte de red |
+| `count_missing_events` | Control (opcional) | Compara los eventos leídos con las órdenes y conteos de Postgres. Se invoca con `return_state=True`: si esa base no responde, `events_missing` queda nulo y el reporte se publica igual | 3, cada 10 s: puede fallar por un corte de red |
+| `transform_weekly_performance` | Transformación | Limpia, agrupa y calcula los KPIs con pandas. Usa caché de 1 hora | No: con los mismos datos daría el mismo fallo |
+| `load_weekly_performance` | Carga | Hace el upsert y guarda `changes` en una única transacción | 3, cada 20 s: el upsert permite repetirla sin duplicar |
+
+**Caché de la transformación:** la clave es una huella de los `id` de los eventos leídos. Con los mismos eventos se reutiliza el resultado durante 1 hora; si llega uno nuevo, la clave cambia y se recalcula. No se usa la semana como clave porque un evento tardío quedaría oculto.
+
+**Inicio y final de la corrida:** los registran dos funciones, `start_run` y `finish_run`, cada una en su propia transacción. Antes de crear la fila, `start_run` marca como `failed` la corrida que lleve 15 minutos o más en `running`.
 
 | State | Cuándo ocurre | `status` en `pipeline_runs` |
 |---|---|---|
 | `Running` | La corrida está en marcha | `running` |
 | `Completed` | El reporte se publicó correctamente | `completed` |
-| `Failed` | Una task falló y agotó sus reintentos | `failed` |
+| `Failed` | Una task falló y agotó sus reintentos, salvo `count_missing_events`, que es opcional | `failed` |
 
 ### 4.2 Blocks
+
+**Estado: pendiente.** Hoy el código toma las dos conexiones de las variables de entorno del `.env`, que no se sube al repositorio, a través de `services/db.py`. Al desplegar el pipeline en Prefect se moverán a estos blocks:
 
 | Block | Tipo | Qué guarda |
 |---|---|---|
 | `trackflow-supabase-db` | `Secret` | La conexión a Supabase (hoy en `SUPABASE_DB_URL`), para leer `telemetry_events` y escribir en `reporting` |
 | `trackflow-orders-db` | `Secret` | La conexión al Postgres local (hoy en `DATABASE_URL`), solo para contar órdenes y conteos |
 
-El código carga cada conexión por el nombre de su block, así que la contraseña no aparece en el repositorio ni en los logs. El horario (lunes a las 05:00 UTC) no es un secreto: se configura en el deployment de Prefect.
+Con ellos, el código cargará cada conexión por el nombre de su block, y la contraseña no aparecerá en el repositorio ni en los logs. El horario (lunes a las 05:00 UTC) no es un secreto: se configura en el deployment de Prefect.
 
-## Fase 5 — Integración con la aplicación (solo diseño)
+## Fase 5 — Integración con la aplicación
 
-Los endpoints viven en `services/reporting/`, separados de `services/telemetry/` y de `GET /telemetry/report`. Solo reciben la petición y llaman a una función de `data/pipelines/`: no contienen lógica de ETL.
+Los endpoints viven en `services/reporting/`, separados de `services/telemetry/` y de `GET /telemetry/report`. Solo reciben la petición y llaman a las funciones de `data/pipelines/`: no contienen lógica de ETL. Los tres piden login (401 sin token).
 
 | Endpoint | Para qué | Función o flow de `data/pipelines/` que llama |
 |---|---|---|
-| `GET /reporting/pipeline-runs/latest` | Consulta de estado | `get_latest_run()`: lee la última fila de `reporting.pipeline_runs` (estado, inicio, fin, registros procesados y error) |
-| `POST /reporting/pipeline-runs` | Disparo manual | `trigger_manual_run(week_start)`: lanza `weekly_warehouse_client_performance_flow` y devuelve el `run_id` sin esperar a que termine. Si ya hay una corrida en marcha, responde 409. `week_start` es opcional y debe ser el lunes de una semana cerrada |
-| `GET /reporting/weekly-warehouse-client-performance` | Consulta de KPIs para el dashboard | `get_weekly_performance(week_start)`: lee `reporting.weekly_warehouse_client_performance` filtrando por semana; sin `week_start`, usa la última calculada |
+| `GET /reporting/pipeline-runs/latest` | Consulta de estado | `get_latest_run()`: lee la última fila de `reporting.pipeline_runs` (estado, inicio, fin, registros procesados y error). Si todavía no hay ninguna, responde 404 |
+| `POST /reporting/pipeline-runs` | Disparo manual | `trigger_manual_run(week_start)`: comprueba la semana, crea la corrida y devuelve su `run_id`. El endpoint responde 202 con ese `run_id` y después ejecuta `weekly_warehouse_client_performance_flow` en segundo plano, que usa esa misma corrida. Si ya hay una en marcha, responde 409; si la semana no ha terminado, 422. `week_start` es opcional y debe pertenecer a una semana cerrada; se usa el lunes de esa semana |
+| `GET /reporting/weekly-warehouse-client-performance` | Consulta de KPIs para el dashboard | `get_weekly_performance(week_start)`: lee `reporting.weekly_warehouse_client_performance` filtrando por semana; sin `week_start`, usa la última calculada. `week_start` tiene que ser el lunes de la semana; si no hay datos, responde 404 |
+
+**Límite conocido:** el reporte incluye a todos los clientes porque es para dirección, y la aplicación todavía no tiene un rol interno. Hoy cualquier usuario con login puede consultarlo, aunque pertenezca a una sola marca. Antes de publicarlo hay que limitarlo a usuarios internos.
 
 ## Anexo — Preguntas de diseño
 
@@ -275,4 +295,4 @@ Los endpoints viven en `services/reporting/`, separados de `services/telemetry/`
 
 ### Transversal
 
-10. **Corridas concurrentes:** solo puede haber una corrida en `running`. Lo garantiza un índice único en `pipeline_runs`, así que aunque dos arranquen a la vez, solo una consigue crear su fila. Si el cron ya está en marcha, el disparo manual se rechaza con un 409; si es al revés, el cron espera y reintenta. Para que una corrida caída no bloquee a las siguientes hay un TTL de 15 minutos: si una fila sigue en `running` pasado ese tiempo desde `started_at`, la siguiente corrida la marca como `failed` y continúa. No se borra, para conservar el rastro.
+10. **Corridas concurrentes:** solo puede haber una corrida en `running`. Lo garantiza un índice único en `pipeline_runs`, así que aunque dos arranquen a la vez, solo una consigue crear su fila. Si el cron ya está en marcha, el disparo manual se rechaza con un 409; si es al revés, está previsto que el cron espere y reintente (pendiente: hoy esa corrida falla y hay que relanzarla). Para que una corrida caída no bloquee a las siguientes hay un TTL de 15 minutos: si una fila sigue en `running` pasado ese tiempo desde `started_at`, la siguiente corrida la marca como `failed` y continúa. No se borra, para conservar el rastro.

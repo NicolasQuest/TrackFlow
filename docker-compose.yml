@@ -18,6 +18,8 @@ services:
     ports:
       - "8000:8000"
     env_file: .env
+    environment:
+      PYTHONPATH: /app:/services
     depends_on:
       db:
         condition: service_healthy
@@ -27,6 +29,9 @@ services:
       - type: bind
         source: ./services
         target: /services
+      - type: bind
+        source: ./data
+        target: /app/data
   db:
     image: postgres:16
     ports:

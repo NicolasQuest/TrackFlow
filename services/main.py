@@ -26,6 +26,7 @@ from helpers import (
 from models import Carrier, OrderStatus, Shipment, Service, Brand, StockLevel, Product, Warehouse, User, InboundOrder, OutboundOrder, InventoryCount
 from schemas import ShipmentCreate, StatsResponse, LoginRequest, TokenResponse, InventoryItem, WarehouseItem, InboundOrderCreate, InboundOrderResponse, OutboundOrderCreate, OutboundOrderResponse, InventoryCountResponse, InventoryCountCreate, StockEditRequest
 from telemetry.router import router as telemetry_router
+from reporting.router import router as reporting_router
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 
@@ -43,6 +44,7 @@ app.add_middleware(
     allow_credentials=True,
 )
 app.include_router(telemetry_router)
+app.include_router(reporting_router)
 Base.metadata.create_all(bind=engine)
 
 logging.basicConfig(level=logging.INFO)
