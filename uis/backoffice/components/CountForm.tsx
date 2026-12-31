@@ -1,8 +1,9 @@
 'use client'
 
-import { createCount } from "@/app/actions/inventory";
+import { createCount, type CountState } from "@/app/actions/inventory";
 import Card from "@/components/Card";
 import type { InventoryItem, WarehouseItem } from "@/lib/models";
+import { getClientId, track } from "@/services/telemetry";
 import { useActionState } from "react";
 
 /** Clases de los controles del formulario (las mismas que el filtro de Inventario). */
@@ -30,7 +31,41 @@ type CountFormProps = {
  * `warehouse`, `countedQuantity`) son los que lee la acción.
  */
 export default function CountForm({ warehouses, skus }: CountFormProps) {
-  const [state, formAction, pending] = useActionState(createCount, {});
+  /** Registra el conteo guardado y, si no cuadra, la discrepancia. */
+  const trackCount = (state: CountState) => {
+      const count = state.result;
+      if (!count) return;
+
+      const item = skus?.find((s) => s.sku === count.sku);
+      if (!item) return;
+
+      const base = {
+        warehouse: count.warehouse,
+        client_id: getClientId(),
+        product_id: count.sku,
+        product_category: item.category,
+        quantity: count.difference,
+        count_id: count.id,
+        expected_quantity: count.expectedQuantity,
+        counted_quantity: count.countedQuantity,
+      };
+
+      track('inventory_count_registered', {...base, discrepancy: count.discrepancy});
+  
+      if (count.discrepancy){
+        track('inventory_discrepancy_detected', {...base});
+      };
+    }
+
+
+
+  const [state, formAction, pending] = useActionState(
+    async (prev: CountState, formData: FormData) => {
+      const next = await createCount(prev, formData);
+      trackCount(next);
+      return next;
+    }, {}
+  );
   const skusReduced = [...new Map(skus?.map((s) => [s.sku, s.name]))];
   const result = state.result;
   return (

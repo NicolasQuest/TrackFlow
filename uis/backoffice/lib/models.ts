@@ -119,6 +119,7 @@ export type OrderResponse = {
 /** Respuesta de `POST /outbound-orders`: lo anterior y si la salida cruzó el stock mínimo. */
 export type OutboundOrderResponse = OrderResponse & {
   thresholdTriggered: boolean;
+  minStock: number;
 };
 
 /** Cuerpo para registrar un conteo físico de un SKU en un almacén. */
@@ -146,4 +147,53 @@ export type InventoryCountResponse = {
 };
 
 /** Resultado de una petición que puede ser rechazada por la API: los datos o el motivo. */
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type ApiResult<T> = { ok: true; data: T;} | { ok: false; error: string; status?: number; code?: string, availableQuantity?: number };
+
+/** Evento de telemetría, con los mismos campos que `TelemetryEvent` en el backend. */
+export type TelemetryEvent = {
+  eventId: string;
+  timestamp: string;
+  sessionId: string;
+  userId: number | null;
+  event_type: string;
+  schemaVersion: string;
+  requestId: string;
+  properties: Record<string, unknown>;
+};
+
+/** Datos de la sesión que usa la telemetría. */
+export type SessionInfo = { sessionId: string; userId: number; clientId: number};
+
+/**
+ * Informe de `GET /telemetry/report`, con las claves ya en `camelCase`
+ * (las convierte `apiGet`). Las tasas van de 0 a 1.
+ */
+export type TelemetryReportData = {
+  period: { from: string; to: string };
+  metrics: {
+    eventsPerDay: { date: string; count: number }[];
+    errorRateByType: { date: string; eventType: string; errors: number; total: number; errorRate: number }[];
+    authFailureRate: { date: string; failed: number; attempts: number; failureRate: number }[];
+    pageLoadByMetric: { date: string; metric: string; avgValue: number; samples: number }[];
+  };
+};
+
+/**
+ * Desempeño semanal de `GET /reporting/weekly-warehouse-client-performance`, con
+ * las claves ya en `camelCase` (las convierte `apiGet`).
+ *
+ * `weekStart` es el lunes de la semana (`YYYY-MM-DD`) y `entries` trae una fila
+ * por almacén y cliente. `discrepancyRate` va de 0 en adelante: 1 es el 100 %.
+ */
+export type WeeklyReportData = {
+   weekStart: string,
+   entries: {
+      warehouse: string,
+      clientId: string,
+      inboundUnitsCount: number,
+      outboundOrdersCount: number,
+      stockoutEventsCount: number,
+      discrepancyEventsCount: number,
+      discrepancyRate: number,
+   }[],
+};
