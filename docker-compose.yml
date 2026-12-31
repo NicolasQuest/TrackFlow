@@ -32,6 +32,9 @@ services:
       - type: bind
         source: ./data
         target: /app/data
+      - type: bind
+        source: ./tests
+        target: /app/tests
       - prefect_data:/root/.prefect
   db:
     image: postgres:16

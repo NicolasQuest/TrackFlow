@@ -177,3 +177,23 @@ export type TelemetryReportData = {
     pageLoadByMetric: { date: string; metric: string; avgValue: number; samples: number }[];
   };
 };
+
+/**
+ * Desempeño semanal de `GET /reporting/weekly-warehouse-client-performance`, con
+ * las claves ya en `camelCase` (las convierte `apiGet`).
+ *
+ * `weekStart` es el lunes de la semana (`YYYY-MM-DD`) y `entries` trae una fila
+ * por almacén y cliente. `discrepancyRate` va de 0 en adelante: 1 es el 100 %.
+ */
+export type WeeklyReportData = {
+   weekStart: string,
+   entries: {
+      warehouse: string,
+      clientId: string,
+      inboundUnitsCount: number,
+      outboundOrdersCount: number,
+      stockoutEventsCount: number,
+      discrepancyEventsCount: number,
+      discrepancyRate: number,
+   }[],
+};

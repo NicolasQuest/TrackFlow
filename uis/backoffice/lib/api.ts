@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import type { KpisResponse, WeeklyPoint, ShipmentsResponse, InventoryItem, WarehouseItem, OrderInput, OrderResponse, OutboundOrderResponse, CountInput, InventoryCountResponse, ApiResult, TelemetryReportData } from "./models";
+import type { KpisResponse, WeeklyPoint, ShipmentsResponse, InventoryItem, WarehouseItem, OrderInput, OrderResponse, OutboundOrderResponse, CountInput, InventoryCountResponse, ApiResult, TelemetryReportData, WeeklyReportData } from "./models";
 import { SESSION_COOKIE } from "./session";
 import { cookies } from "next/headers";
 
@@ -199,3 +199,15 @@ export const editStock = (sku: string, warehouse: string, quantity: number) =>
  */
 export const fetchTelemetryReport = () =>
     apiGet<TelemetryReportData>("/telemetry/report")
+
+/**
+ * Pide a la API los KPIs semanales por almacén y cliente
+ * (`GET /reporting/weekly-warehouse-client-performance`).
+ *
+ * Sin indicar semana, la API devuelve la última con datos. Si no hay ninguna,
+ * responde 404 y la función lanza un error.
+ *
+ * @returns El lunes de la semana y una fila por almacén y cliente.
+ */
+export const fetchWeeklyReport = () =>
+    apiGet<WeeklyReportData>("/reporting/weekly-warehouse-client-performance")

@@ -8,7 +8,7 @@ from prefect.blocks.system import Secret
 from models import TelemetryEventRow, WeeklyPerformanceRow, PipelineRunRow, InboundOrder, OutboundOrder, InventoryCount
 from sqlalchemy import create_engine, select, update, func
 from sqlalchemy.dialects.postgresql import insert
-from data.process.weekly_performance import build_weekly_performance 
+from data.process.weekly_performance import clean_events_weekly_performance, count_kpis_weekly_performance, calculate_discrepancy_rate_weekly_performance 
 
 # Lee la conexión del block la primera vez que se usa, no al importar: así la API arranca
 # aunque falte el block. lru_cache reutiliza el mismo engine en las siguientes llamadas.
@@ -49,7 +49,10 @@ def extract_inventory_events(start: datetime, end: datetime) -> pd.DataFrame:
 # y no se repite el cálculo; si llega uno nuevo, cambia la clave y se recalcula. Vale 1 hora.
 @task(cache_key_fn=events_cache_key, cache_expiration=timedelta(hours=1))
 def transform_weekly_performance(inventory_events):
-    return build_weekly_performance(inventory_events)
+    clean = clean_events_weekly_performance(inventory_events)
+    count = count_kpis_weekly_performance(clean)
+    calculate =calculate_discrepancy_rate_weekly_performance(count)
+    return calculate
 
 
 # 3 reintentos: repetir la carga es seguro porque el upsert reemplaza, no duplica. Se espera
@@ -168,6 +171,24 @@ def count_missing_events(start, end, events):
     total = (inbound + outbound + discrepancy) - count
     return int(total)
 
+@flow(name="extract_inventory_events_flow")
+def extract_inventory_events_flow(start, end): 
+    return extract_inventory_events(start,end)
+
+@flow(name="transform_weekly_performance_flow")
+def transform_weekly_performance_flow(raw): 
+    return transform_weekly_performance(raw)
+
+@flow(name="load_weekly_performance_flow")
+def load_weekly_performance_flow(transformed_events, run_id): 
+    return load_weekly_performance(transformed_events, run_id)
+
+@flow(name="count_missing_events_flow")
+def count_missing_events_flow(start, end, events): 
+    return count_missing_events(start, end, events)
+
+
+
 @flow(name='weekly_warehouse_client_performance_flow')
 def weekly_warehouse_client_performance_flow(week_start: date | None = None, run_id: UUID | None = None):
     start, end = get_period(week_start)
@@ -177,11 +198,11 @@ def weekly_warehouse_client_performance_flow(week_start: date | None = None, run
 
     records_processed = 0
     try:
-        raw = extract_inventory_events(start, end)
+        raw = extract_inventory_events_flow(start, end)
         records_processed = len(raw)
-        state = count_missing_events(start, end, raw, return_state=True)
-        processed = transform_weekly_performance(raw)
-        load_weekly_performance(processed, run_id)
+        state = count_missing_events_flow(start, end, raw, return_state=True)
+        processed = transform_weekly_performance_flow(raw)
+        load_weekly_performance_flow(processed, run_id)
 
         if state.is_completed():
             events_missing = state.result()

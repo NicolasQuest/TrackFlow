@@ -1,13 +1,14 @@
 import type { NavItem } from "@/lib/models";
 
 /**
- * Secciones del menú lateral y del menú móvil. "Resumen", "Inventario" y "Envíos"
- * tienen página; "Devoluciones" y "Transportistas" son de relleno (mockup).
+ * Secciones del menú lateral y del menú móvil. "Devoluciones" y
+ * "Transportistas" son de relleno (mockup); el resto tiene página.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Resumen" },
   { href: "/inventory", label: "Inventario" },
   { href: "/shipments", label: "Envíos" },
+  { href: "/reporting", label: "Desempeño semanal" },
   { href: "/telemetry", label: "Telemetría" },
   { href: "#returns", label: "Devoluciones" },
   { href: "#carriers", label: "Transportistas" },

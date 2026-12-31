@@ -9,3 +9,4 @@ pyjwt
 pwdlib[argon2]
 pandas
 prefect >=3
+pytest
